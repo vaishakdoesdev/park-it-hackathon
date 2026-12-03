@@ -49,7 +49,21 @@ def init_db(db: Session, engine_instance: Optional[Engine] = None) -> None:
                     conn.execute(text("ALTER TABLE parking_lots ADD COLUMN address VARCHAR(255);"))
                 if "google_maps_url" not in columns:
                     conn.execute(text("ALTER TABLE parking_lots ADD COLUMN google_maps_url VARCHAR(500);"))
-                conn.commit()
+                if "is_registered" not in columns:
+                    conn.execute(text("ALTER TABLE parking_lots ADD COLUMN is_registered BOOLEAN NOT NULL DEFAULT 0;"))
+
+            slot_result = conn.execute(text("PRAGMA table_info(parking_slots);"))
+            slot_columns = [row[1] for row in slot_result.fetchall()]
+            if slot_columns:
+                if "display_name" not in slot_columns:
+                    conn.execute(text("ALTER TABLE parking_slots ADD COLUMN display_name VARCHAR(50);"))
+                if "detection_source" not in slot_columns:
+                    conn.execute(text("ALTER TABLE parking_slots ADD COLUMN detection_source VARCHAR(20) NOT NULL DEFAULT 'automatic';"))
+                if "confidence" not in slot_columns:
+                    conn.execute(text("ALTER TABLE parking_slots ADD COLUMN confidence FLOAT;"))
+                if "manual_override_at" not in slot_columns:
+                    conn.execute(text("ALTER TABLE parking_slots ADD COLUMN manual_override_at DATETIME;"))
+            conn.commit()
     except Exception as exc:
         logger.debug("SQLite column check / migration note: %s", exc)
 

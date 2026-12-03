@@ -14,16 +14,49 @@ from datetime import datetime, timezone
 from typing import Any, Dict
 from fastapi import APIRouter, HTTPException, status
 
+from backend.app.db.session import SessionLocal
 from backend.app.schemas.vision import (
     CameraStatusResponse,
     VisionControlResponse,
     VisionDetectionsResponse,
 )
+from backend.app.services.admin_service import admin_service
 from backend.app.services.availability_service import availability_service
 from backend.app.services.vision_service import vision_service
 from backend.app.services.websocket_manager import connection_manager
 
 router = APIRouter()
+
+
+def _process_and_broadcast_ingest(payload: VisionDetectionsResponse) -> str:
+    """Ingest external slot detections, sync uncertainty notifications, and trigger broadcasts."""
+    slot_dicts = {slot.slot_id: slot.model_dump() for slot in payload.slots}
+    vision_service.ingest_external_detection(
+        slot_results=slot_dicts,
+        camera_id=payload.camera_id,
+        frame_resolution=payload.frame_resolution,
+    )
+
+    target_lot = payload.parking_lot_id or payload.lot_id or "LOT_001"
+    # Sync UNCERTAIN slot notifications safely without crashing ingestion
+    try:
+        db = SessionLocal()
+        try:
+            admin_service.sync_uncertain_notifications(db, target_lot, slot_dicts)
+        finally:
+            db.close()
+    except Exception:
+        pass
+
+    if connection_manager.has_connections(target_lot):
+        asyncio.create_task(
+            connection_manager.check_and_broadcast_lot(target_lot, availability_service)
+        )
+    connection_manager.notify_admin_event_threadsafe(
+        "occupancy_updated",
+        {"lot_id": target_lot, "slots": list(slot_dicts.values())},
+    )
+    return target_lot
 
 
 @router.get(
@@ -111,20 +144,7 @@ async def stop_vision_worker() -> VisionControlResponse:
 async def ingest_external_detections(payload: VisionDetectionsResponse) -> VisionControlResponse:
     """Ingest external detections from standalone vision process."""
     try:
-        slot_dicts = {slot.slot_id: slot.model_dump() for slot in payload.slots}
-        vision_service.ingest_external_detection(
-            slot_results=slot_dicts,
-            camera_id=payload.camera_id,
-            frame_resolution=payload.frame_resolution,
-        )
-
-        # Trigger real-time broadcast to connected WebSocket clients if state changed
-        target_lot = payload.parking_lot_id or payload.lot_id or "LOT_001"
-        if connection_manager.has_connections(target_lot):
-            asyncio.create_task(
-                connection_manager.check_and_broadcast_lot(target_lot, availability_service)
-            )
-
+        _process_and_broadcast_ingest(payload)
         return VisionControlResponse(
             status="success",
             success=True,
@@ -149,19 +169,7 @@ async def ingest_external_detections(payload: VisionDetectionsResponse) -> Visio
 async def ingest_detections(payload: VisionDetectionsResponse) -> Dict[str, Any]:
     """Ingest real-time parking detection results from the computer vision client."""
     try:
-        slot_dicts = {slot.slot_id: slot.model_dump() for slot in payload.slots}
-        vision_service.ingest_external_detection(
-            slot_results=slot_dicts,
-            camera_id=payload.camera_id,
-            frame_resolution=payload.frame_resolution,
-        )
-
-        target_lot = payload.parking_lot_id or payload.lot_id or "LOT_001"
-        if connection_manager.has_connections(target_lot):
-            asyncio.create_task(
-                connection_manager.check_and_broadcast_lot(target_lot, availability_service)
-            )
-
+        target_lot = _process_and_broadcast_ingest(payload)
         return {
             "status": "success",
             "message": f"Detection ingested for lot {target_lot}",

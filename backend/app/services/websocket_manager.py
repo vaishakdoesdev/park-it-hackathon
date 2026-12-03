@@ -10,6 +10,7 @@ Responsibilities:
 """
 
 import asyncio
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from fastapi import WebSocket, WebSocketDisconnect
@@ -26,6 +27,8 @@ class ConnectionManager:
     def __init__(self):
         # Maps lot_id -> set of active WebSockets
         self._connections: Dict[str, Set[WebSocket]] = {}
+        # Authenticated admin dashboard WebSocket connections
+        self._admin_connections: Set[WebSocket] = set()
         # Stores the last broadcast signature per lot_id to prevent redundant network traffic
         self._last_state_signature: Dict[str, Tuple] = {}
         # Internal lock for thread-safe mutation of active connections map
@@ -206,6 +209,64 @@ class ConnectionManager:
                 logger.error("Unexpected error in WebSocket broadcaster loop: %s", exc)
 
             await asyncio.sleep(interval)
+
+    # ------------------------------------------------------------------
+    # Authenticated Admin WebSocket Channel (/ws/admin)
+    # ------------------------------------------------------------------
+
+    async def connect_admin(self, websocket: WebSocket) -> None:
+        """Register an already-authenticated admin WebSocket connection."""
+        try:
+            self._event_loop = asyncio.get_running_loop()
+        except RuntimeError:
+            pass
+        await websocket.accept()
+        async with self._lock:
+            self._admin_connections.add(websocket)
+        logger.info("Admin WebSocket connected. Total admin subscribers: %d", len(self._admin_connections))
+
+    async def disconnect_admin(self, websocket: WebSocket) -> None:
+        """Unregister an admin WebSocket connection."""
+        async with self._lock:
+            self._admin_connections.discard(websocket)
+        logger.info("Admin WebSocket disconnected. Remaining admin subscribers: %d", len(self._admin_connections))
+
+    async def broadcast_admin_event(self, event_type: str, data: Dict[str, Any]) -> int:
+        """Broadcast a structured real-time event to all authenticated admin clients."""
+        async with self._lock:
+            targets = list(self._admin_connections)
+        if not targets:
+            return 0
+
+        envelope = {
+            "event": event_type,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "data": data,
+        }
+        sent = 0
+        dead: List[WebSocket] = []
+        for ws in targets:
+            try:
+                await ws.send_json(envelope)
+                sent += 1
+            except Exception:
+                dead.append(ws)
+        if dead:
+            async with self._lock:
+                for ws in dead:
+                    self._admin_connections.discard(ws)
+        return sent
+
+    def notify_admin_event_threadsafe(self, event_type: str, data: Dict[str, Any]) -> None:
+        """Schedule an admin event broadcast from a synchronous/background thread."""
+        if not self._admin_connections:
+            return
+        loop = self._event_loop
+        if loop is not None and loop.is_running():
+            try:
+                asyncio.run_coroutine_threadsafe(self.broadcast_admin_event(event_type, data), loop)
+            except Exception as exc:
+                logger.error("Failed to schedule admin WS event '%s': %s", event_type, exc)
 
 
 # Global singleton instance

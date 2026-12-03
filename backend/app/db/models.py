@@ -19,7 +19,9 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    Numeric,
     String,
+    Text,
     UniqueConstraint,
 )
 from sqlalchemy.orm import declarative_base, relationship
@@ -49,6 +51,7 @@ class ParkingLot(Base):
     camera_id = Column(String(50), nullable=False, default="CAM_01", comment="Associated default camera ID")
     total_slots = Column(Integer, nullable=False, default=0, comment="Total configured slots")
     is_active = Column(Boolean, nullable=False, default=True, comment="Whether facility is actively monitored")
+    is_registered = Column(Boolean, nullable=False, default=False, comment="Whether admin completed initial registration")
     created_at = Column(DateTime, nullable=False, default=utc_now, comment="Record creation UTC timestamp")
     updated_at = Column(DateTime, nullable=False, default=utc_now, onupdate=utc_now, comment="Record last update UTC timestamp")
 
@@ -68,6 +71,26 @@ class ParkingLot(Base):
     cameras = relationship(
         "CameraDevice",
         back_populates="parking_lot",
+    )
+    photos = relationship(
+        "LocationPhoto",
+        back_populates="parking_lot",
+        cascade="all, delete-orphan",
+    )
+    notifications = relationship(
+        "UncertaintyNotification",
+        back_populates="parking_lot",
+        cascade="all, delete-orphan",
+    )
+    access_records = relationship(
+        "ParkingAccessRecord",
+        back_populates="parking_lot",
+        cascade="all, delete-orphan",
+    )
+    transactions = relationship(
+        "TransactionRecord",
+        back_populates="parking_lot",
+        cascade="all, delete-orphan",
     )
 
     def __repr__(self) -> str:
@@ -90,7 +113,11 @@ class ParkingSlot(Base):
         comment="Foreign key to parent parking lot",
     )
     slot_id = Column(String(20), nullable=False, index=True, comment="Slot identifier (e.g. P1, P2)")
+    display_name = Column(String(50), nullable=True, comment="Human-readable space name")
     status = Column(String(20), nullable=False, default="UNKNOWN", comment="Latest occupancy status")
+    detection_source = Column(String(20), nullable=False, default="automatic", comment="automatic or manual")
+    confidence = Column(Float, nullable=True, comment="Latest detection confidence (0.0 to 1.0)")
+    manual_override_at = Column(DateTime, nullable=True, comment="Timestamp of last manual admin decision")
     created_at = Column(DateTime, nullable=False, default=utc_now, comment="Record creation UTC timestamp")
     updated_at = Column(DateTime, nullable=False, default=utc_now, onupdate=utc_now, comment="Record last update UTC timestamp")
 
@@ -212,4 +239,120 @@ class ProcessedWebhookEvent(Base):
 
     def __repr__(self) -> str:
         return f"<ProcessedWebhookEvent(id='{self.id}', type='{self.event_type}', time='{self.processed_at}')>"
+
+
+class LocationPhoto(Base):
+    """Uploaded parking area photographs associated with a registered parking lot."""
+    __tablename__ = "location_photos"
+
+    id = Column(String(50), primary_key=True, index=True)
+    parking_lot_id = Column(
+        String(50),
+        ForeignKey("parking_lots.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    filename = Column(String(255), nullable=False)
+    file_path = Column(String(500), nullable=False)
+    content_type = Column(String(100), nullable=False)
+    size_bytes = Column(Integer, nullable=False, default=0)
+    uploaded_at = Column(DateTime, nullable=False, default=utc_now)
+
+    parking_lot = relationship("ParkingLot", back_populates="photos")
+
+
+class UncertaintyNotification(Base):
+    """Notifications created when vision system reports an UNCERTAIN parking slot."""
+    __tablename__ = "uncertainty_notifications"
+
+    id = Column(String(50), primary_key=True, index=True)
+    parking_lot_id = Column(
+        String(50),
+        ForeignKey("parking_lots.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    slot_id = Column(String(20), nullable=False, index=True)
+    status = Column(String(20), nullable=False, default="UNRESOLVED", index=True)
+    confidence = Column(Float, nullable=True)
+    snapshot_ref = Column(String(500), nullable=True)
+    message = Column(String(500), nullable=False)
+    resolution_decision = Column(String(30), nullable=True)
+    resolved_by = Column(String(50), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=utc_now, index=True)
+    resolved_at = Column(DateTime, nullable=True)
+
+    parking_lot = relationship("ParkingLot", back_populates="notifications")
+
+
+class ParkingAccessRecord(Base):
+    """Parking access grants, active permissions, and revocations."""
+    __tablename__ = "parking_access_records"
+
+    id = Column(String(50), primary_key=True, index=True)
+    parking_lot_id = Column(
+        String(50),
+        ForeignKey("parking_lots.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    slot_id = Column(String(20), nullable=True, index=True)
+    subject_name = Column(String(120), nullable=False)
+    subject_contact = Column(String(120), nullable=True)
+    vehicle_plate = Column(String(40), nullable=True, index=True)
+    access_status = Column(String(20), nullable=False, default="ACTIVE", index=True)
+    granted_by = Column(String(50), nullable=False, default="admin")
+    granted_at = Column(DateTime, nullable=False, default=utc_now, index=True)
+    revoked_at = Column(DateTime, nullable=True)
+    notes = Column(Text, nullable=True)
+
+    parking_lot = relationship("ParkingLot", back_populates="access_records")
+
+
+class TransactionRecord(Base):
+    """Historical parking transaction records with exact Decimal monetary amounts."""
+    __tablename__ = "transaction_records"
+
+    id = Column(String(50), primary_key=True, index=True)
+    parking_lot_id = Column(
+        String(50),
+        ForeignKey("parking_lots.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    slot_id = Column(String(20), nullable=True, index=True)
+    vehicle_or_user_ref = Column(String(120), nullable=True)
+    entry_time = Column(DateTime, nullable=False, default=utc_now, index=True)
+    exit_time = Column(DateTime, nullable=True)
+    duration_minutes = Column(Integer, nullable=True)
+    amount = Column(Numeric(10, 2), nullable=False, default=0)
+    currency = Column(String(10), nullable=False, default="INR")
+    payment_status = Column(String(20), nullable=False, default="PENDING", index=True)
+    payment_method = Column(String(50), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=utc_now, index=True)
+
+    __table_args__ = (
+        Index("idx_txn_lot_status_created", "parking_lot_id", "payment_status", "created_at"),
+    )
+
+    parking_lot = relationship("ParkingLot", back_populates="transactions")
+
+
+class RecentActivity(Base):
+    """Immutable historical audit log of admin and system events."""
+    __tablename__ = "recent_activities"
+
+    id = Column(String(50), primary_key=True, index=True)
+    parking_lot_id = Column(
+        String(50),
+        ForeignKey("parking_lots.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    activity_type = Column(String(60), nullable=False, index=True)
+    description = Column(String(500), nullable=False)
+    related_slot_id = Column(String(20), nullable=True)
+    related_transaction_id = Column(String(50), nullable=True)
+    actor = Column(String(30), nullable=False, default="system")
+    created_at = Column(DateTime, nullable=False, default=utc_now, index=True)
 

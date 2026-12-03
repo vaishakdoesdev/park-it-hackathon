@@ -36,6 +36,21 @@ class Settings(BaseSettings):
 
     # CORS Configuration
     BACKEND_CORS_ORIGINS: List[str] = ["*"]
+    FRONTEND_ORIGIN: Optional[str] = None
+
+    # Admin Single-Account Authentication & Session Settings
+    ADMIN_USERNAME: str = "admin"
+    ADMIN_PASSWORD: str = "parkit-admin-change-me"
+    SECRET_KEY: str = "change-this-secret-key-in-production"
+    SESSION_COOKIE_NAME: str = "parkit_admin_session"
+    SESSION_COOKIE_SECURE: bool = False
+    SESSION_COOKIE_SAMESITE: str = "lax"
+    SESSION_EXPIRE_SECONDS: int = 86400
+
+    # Camera & Upload Settings
+    CAMERA_SOURCE: Optional[str] = None
+    UPLOAD_DIRECTORY: Path = BACKEND_DIR / "uploads"
+    MAX_UPLOAD_SIZE_BYTES: int = 5 * 1024 * 1024
 
     # Database Foundation (SQLite & SQLAlchemy ready for Step 5)
     DATABASE_URL: str = f"sqlite:///{(BACKEND_DIR / 'parkit.db').as_posix()}"
@@ -89,6 +104,16 @@ class Settings(BaseSettings):
                 p = (BACKEND_DIR / p).resolve()
             return p
         return BACKEND_DIR.parent / "vision" / "parking_slots.json"
+
+    @field_validator("UPLOAD_DIRECTORY", mode="before")
+    @classmethod
+    def resolve_upload_dir(cls, v: Any) -> Path:
+        if isinstance(v, (str, Path)):
+            p = Path(v)
+            if not p.is_absolute():
+                p = (BACKEND_DIR / p).resolve()
+            return p
+        return BACKEND_DIR / "uploads"
 
     @field_validator("BACKEND_CORS_ORIGINS", mode="before")
     @classmethod

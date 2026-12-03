@@ -7,6 +7,7 @@ Implements:
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
 
+from backend.app.core.admin_auth import verify_admin_websocket
 from backend.app.core.logging import logger
 from backend.app.services.availability_service import availability_service
 from backend.app.services.parking_service import parking_service
@@ -77,3 +78,24 @@ async def websocket_parking_endpoint(
     except Exception as exc:
         logger.warning("WebSocket error for lot '%s': %s", lot_id, exc)
         await connection_manager.disconnect(target_lot_id, websocket)
+
+
+@router.websocket("/ws/admin")
+async def websocket_admin_endpoint(websocket: WebSocket):
+    """Authenticated real-time WebSocket stream for the PARKIT Admin Dashboard."""
+    session = verify_admin_websocket(websocket)
+    if not session:
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
+
+    await connection_manager.connect_admin(websocket)
+    try:
+        while True:
+            msg = await websocket.receive_text()
+            if msg == "ping":
+                await websocket.send_text("pong")
+    except WebSocketDisconnect:
+        await connection_manager.disconnect_admin(websocket)
+    except Exception as exc:
+        logger.warning("Admin WebSocket error: %s", exc)
+        await connection_manager.disconnect_admin(websocket)

@@ -4,6 +4,7 @@ api.py - Aggregator router for API version 1.
 
 from fastapi import APIRouter
 from backend.app.api.v1.endpoints import (
+    admin,
     auth,
     availability,
     database,
@@ -43,3 +44,6 @@ api_router.include_router(auth.router)
 
 # Include user endpoints (accessible at /api/v1/users)
 api_router.include_router(users.router)
+
+# Include protected admin endpoints (accessible at /api/v1/admin)
+api_router.include_router(admin.router)

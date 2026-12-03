@@ -80,6 +80,7 @@ class VisionService:
         self._latest_detections: Dict[str, Dict[str, Any]] = {}
         self._last_evaluation_timestamp: Optional[str] = None
         self._reference_cache: Dict[str, np.ndarray] = {}
+        self._latest_jpeg_frame: Optional[bytes] = None
 
         # Mismatch warning debouncing
         self._warned_resolution_mismatch: bool = False
@@ -91,6 +92,11 @@ class VisionService:
         """Register a callback to be invoked whenever a frame is processed or worker state changes."""
         with self._lock:
             self._on_detection_callback = callback
+
+    def get_latest_frame_jpeg(self) -> Optional[bytes]:
+        """Return the latest camera frame encoded as JPEG bytes without opening a new camera."""
+        with self._lock:
+            return self._latest_jpeg_frame
 
     @property
     def is_worker_running(self) -> bool:
@@ -398,6 +404,15 @@ class VisionService:
                 "last_updated": now_ts,
             }
 
+        # Encode latest frame to JPEG for authenticated admin live feed (non-blocking)
+        jpeg_bytes: Optional[bytes] = None
+        try:
+            ok, buf = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), 80])
+            if ok:
+                jpeg_bytes = buf.tobytes()
+        except Exception:
+            jpeg_bytes = None
+
         # Update service telemetry state
         with self._lock:
             self._connected = True
@@ -407,6 +422,8 @@ class VisionService:
             self._error_message = None
             self._latest_detections.update(new_detections)
             self._last_evaluation_timestamp = now_ts
+            if jpeg_bytes is not None:
+                self._latest_jpeg_frame = jpeg_bytes
             cb = self._on_detection_callback
 
         if cb is not None:

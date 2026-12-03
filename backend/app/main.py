@@ -17,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 
 from backend.app.api.v1.api import api_router
 from backend.app.api.v1.endpoints import (
+    admin,
     auth,
     availability,
     database,
@@ -103,11 +104,17 @@ def create_application() -> FastAPI:
         lifespan=lifespan,
     )
 
-    # 1. Configure CORS Middleware
+    # 1. Configure CORS Middleware (supports localhost + configured FRONTEND_ORIGIN + Tailscale *.ts.net)
+    cors_origins = [str(origin) for origin in settings.BACKEND_CORS_ORIGINS] if settings.BACKEND_CORS_ORIGINS else []
+    if settings.FRONTEND_ORIGIN and settings.FRONTEND_ORIGIN not in cors_origins:
+        cors_origins.append(settings.FRONTEND_ORIGIN)
+    if not cors_origins:
+        cors_origins = ["*"]
+
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[str(origin) for origin in settings.BACKEND_CORS_ORIGINS] if settings.BACKEND_CORS_ORIGINS else ["*"],
-        allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
+        allow_origins=cors_origins,
+        allow_origin_regex=r"^https?://((localhost|127\.0\.0\.1)(:\d+)?|[a-zA-Z0-9-]+\.[a-zA-Z0-9-]+\.ts\.net(:\d+)?)$",
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -126,6 +133,7 @@ def create_application() -> FastAPI:
     app.include_router(locations.router, prefix="/api")
     app.include_router(auth.router, prefix="/api")
     app.include_router(users.router, prefix="/api")
+    app.include_router(admin.router, prefix="/api")
 
     # 4. Mount Versioned API Routes (/api/v1)
     app.include_router(api_router, prefix=settings.API_V1_STR)

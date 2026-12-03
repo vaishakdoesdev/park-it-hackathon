@@ -6,10 +6,15 @@ from backend.app.db.models import (
     AvailabilityHistory,
     Base,
     CameraDevice,
+    LocationPhoto,
+    ParkingAccessRecord,
     ParkingLot,
     ParkingSlot,
     Payment,
     ProcessedWebhookEvent,
+    RecentActivity,
+    TransactionRecord,
+    UncertaintyNotification,
 )
 
 __all__ = [
@@ -20,4 +25,9 @@ __all__ = [
     "CameraDevice",
     "Payment",
     "ProcessedWebhookEvent",
+    "LocationPhoto",
+    "UncertaintyNotification",
+    "ParkingAccessRecord",
+    "TransactionRecord",
+    "RecentActivity",
 ]
