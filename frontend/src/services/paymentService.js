@@ -11,7 +11,7 @@ function getStoredPayments() {
       if (Array.isArray(parsed)) return parsed;
     }
   } catch (e) {
-    // ignore
+    // ignore corrupted storage
   }
   return [];
 }
@@ -26,6 +26,10 @@ function saveStoredPayments(payments) {
 
 export const paymentService = {
   async getUserPayments() {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      const stored = getStoredPayments();
+      return { data: stored, isLive: false, isOffline: true };
+    }
     try {
       const response = await apiClient.get('/api/users/me/payments');
       return { data: response.data, isLive: true };
@@ -50,46 +54,31 @@ export const paymentService = {
     } catch (err) {
       const isSample = localStorage.getItem('parkit_sample_mode') === 'true';
       const payments = getStoredPayments();
-      let found = payments.find(p => p.id === paymentId || p.transactionId === paymentId);
+      let found = payments.find((p) => p.id === paymentId || p.transactionId === paymentId);
       if (!found && isSample) {
-        found = DEMO_PAYMENTS.find(p => p.id === paymentId || p.transactionId === paymentId);
+        found = DEMO_PAYMENTS.find((p) => p.id === paymentId || p.transactionId === paymentId);
       }
       return { data: found || null, isLive: false, isSample };
     }
   },
 
-  // Calls FastAPI Stripe test endpoint if running
-  async createCheckoutSession({ locationId, slotId, vehiclePlate, durationHours, amount, paymentMethod = 'Stripe Test' }) {
+  async createCheckoutSession({ locationId, slotNumber, durationHours, amount, paymentMethod = 'UPI (via Stripe, test mode)' }) {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      throw new Error('Internet connection is required to create a payment session.');
+    }
     try {
-      const payload = {
+      const response = await apiClient.post('/api/payments/create-checkout-session', {
         location_id: locationId,
-        lot_id: locationId,
-        vehicle_plate: vehiclePlate,
+        slot_number: slotNumber,
         duration_hours: durationHours,
-        amount: amount,
+        amount,
         currency: 'inr',
         payment_method: paymentMethod,
         success_url: `${window.location.origin}/payment-result?session_id={CHECKOUT_SESSION_ID}&status=success&amount=${amount}&location_id=${locationId}`,
         cancel_url: `${window.location.origin}/checkout/${locationId}?status=cancelled`,
-      };
-      if (slotId) {
-        payload.slot_id = slotId;
-      }
-      const response = await apiClient.post('/api/payments/create-checkout-session', payload);
+      });
       return { data: response.data, isLive: true };
     } catch (err) {
-      if (err.response) {
-        // Backend actively returned an error (e.g. 409 Slot Occupied, 400, 422)
-        const errorMsg =
-          err.response.data?.error?.message ||
-          err.response.data?.detail ||
-          'Failed to create checkout session.';
-        const customErr = new Error(errorMsg);
-        customErr.response = err.response;
-        customErr.statusCode = err.response.status;
-        throw customErr;
-      }
-      // Offline fallback: returns structured test session info only when backend is unreachable
       const testSessionId = 'cs_test_' + Date.now().toString(36) + Math.random().toString(36).substring(2, 6);
       return {
         data: {
@@ -104,7 +93,6 @@ export const paymentService = {
     }
   },
 
-  // Backend verification of transaction status
   async verifyPaymentSession(sessionId) {
     try {
       const response = await apiClient.get(`/api/payments/verify-session/${sessionId}`);
@@ -114,9 +102,8 @@ export const paymentService = {
         verified: response.data?.status === 'COMPLETED' || response.data?.status === 'paid',
       };
     } catch (err) {
-      // Local verification for test mode / sample mode
       const stored = getStoredPayments();
-      const found = stored.find(p => p.transactionId === sessionId || p.id === sessionId);
+      const found = stored.find((p) => p.transactionId === sessionId || p.id === sessionId);
       if (found) {
         return {
           data: {
@@ -143,13 +130,25 @@ export const paymentService = {
 
   async recordPayment(paymentData) {
     const payments = getStoredPayments();
+    if (paymentData?.transactionId) {
+      const existing = payments.find((p) => p.transactionId === paymentData.transactionId);
+      if (existing) return existing;
+    }
+    const cleanData = { ...paymentData };
+    delete cleanData.vehiclePlate;
+    delete cleanData.vehicleModel;
+    delete cleanData.vehicleType;
+    delete cleanData.cardNumber;
+    delete cleanData.cardLast4;
+
     const newPayment = {
-      ...paymentData,
-      id: paymentData.id || 'pay_' + Date.now().toString(36),
-      date: paymentData.date || new Date().toISOString(),
-      status: paymentData.status || 'COMPLETED',
+      ...cleanData,
+      id: cleanData.id || 'pay_' + Date.now().toString(36),
+      date: cleanData.date || new Date().toISOString(),
+      paymentMethod: cleanData.paymentMethod || 'UPI (test)',
+      status: cleanData.status || 'COMPLETED',
       currency: 'INR',
-      source: paymentData.source || (localStorage.getItem('parkit_sample_mode') === 'true' ? 'DEMO' : 'TEST'),
+      source: cleanData.source || (localStorage.getItem('parkit_sample_mode') === 'true' ? 'DEMO' : 'TEST'),
     };
     const updated = [newPayment, ...payments];
     saveStoredPayments(updated);

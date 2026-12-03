@@ -61,12 +61,12 @@ function AutocompleteField({
 
   return (
     <div className="relative space-y-1" ref={containerRef}>
-      <label className="block text-xs font-semibold text-[#163A70]">
-        {label} {required && <span className="text-rose-500">*</span>}
+      <label className="block text-xs font-semibold text-[#09090B]">
+        {label} {required && <span className="text-red-600">*</span>}
       </label>
 
       <div className="relative">
-        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#64748B]">
+        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#71717A]">
           <Icon className="w-4 h-4" />
         </div>
 
@@ -77,14 +77,14 @@ function AutocompleteField({
           onFocus={() => setIsOpen(true)}
           placeholder={placeholder}
           disabled={disabled}
-          className="w-full pl-9 pr-8 py-2 rounded-xl text-xs bg-white border border-[#CBD5E1] text-[#172554] placeholder-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] disabled:bg-[#F1F5F9] disabled:cursor-not-allowed transition-colors"
+          className="w-full pl-9 pr-8 py-2.5 rounded-xl text-xs bg-[#F3F4F6] focus:bg-white border border-transparent focus:border-black text-[#09090B] placeholder-[#71717A] focus:outline-none focus:ring-2 focus:ring-black/10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         />
 
         <button
           type="button"
           disabled={disabled}
           onClick={() => setIsOpen(!isOpen)}
-          className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-[#94A3B8] hover:text-[#163A70] cursor-pointer"
+          className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-[#71717A] hover:text-[#09090B] cursor-pointer"
         >
           <ChevronDown className="w-3.5 h-3.5" />
         </button>
@@ -92,7 +92,7 @@ function AutocompleteField({
 
       {/* Suggestion Dropdown */}
       {isOpen && !disabled && (
-        <div className="absolute z-50 left-0 right-0 mt-1 max-h-52 overflow-y-auto rounded-xl bg-white border border-[#CBD5E1] shadow-lg py-1 text-xs">
+        <div className="absolute z-50 left-0 right-0 mt-1 max-h-52 overflow-y-auto rounded-xl bg-white border border-[#E5E7EB] shadow-xl py-1 text-xs">
           {filtered.length > 0 ? (
             filtered.map((item, idx) => {
               const text = typeof item === 'string' ? item : item.name || '';
@@ -102,19 +102,19 @@ function AutocompleteField({
                   key={idx}
                   type="button"
                   onClick={() => handleSelect(item)}
-                  className={`w-full text-left px-3.5 py-2 flex items-center justify-between hover:bg-[#EFF6FF] hover:text-[#2563EB] transition-colors cursor-pointer ${
-                    isSelected ? 'bg-[#EFF6FF] font-bold text-[#2563EB]' : 'text-[#172554]'
+                  className={`w-full text-left px-3.5 py-2 flex items-center justify-between hover:bg-[#F3F4F6] transition-colors cursor-pointer ${
+                    isSelected ? 'bg-[#F3F4F6] font-bold text-[#09090B]' : 'text-[#52525B]'
                   }`}
                 >
                   <span className="truncate">{text}</span>
-                  {isSelected && <Check className="w-3.5 h-3.5 text-[#2563EB] shrink-0 ml-2" />}
+                  {isSelected && <Check className="w-3.5 h-3.5 text-[#09090B] shrink-0 ml-2" />}
                 </button>
               );
             })
           ) : (
-            <div className="px-3.5 py-2.5 text-center text-[#64748B]">
+            <div className="px-3.5 py-2.5 text-center text-[#71717A]">
               <p>No matching suggestions.</p>
-              <p className="text-[10px] text-[#94A3B8] mt-0.5">Press Enter or click away to keep &quot;{query}&quot;</p>
+              <p className="text-[10px] text-[#A1A1AA] mt-0.5">Press Enter or click away to keep &quot;{query}&quot;</p>
             </div>
           )}
         </div>

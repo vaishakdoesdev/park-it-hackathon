@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Car, Clock, MapPin, ChevronRight, CheckCircle } from 'lucide-react';
+import { Ticket, Clock, MapPin, ChevronRight, CheckCircle } from 'lucide-react';
 import { formatCurrency, formatDateTime } from '../../utils/formatters';
 
 export default function RecentActivity({ activeSession, recentSessions = [] }) {
@@ -27,10 +27,7 @@ export default function RecentActivity({ activeSession, recentSessions = [] }) {
               </p>
               <div className="mt-3 flex items-center gap-2">
                 <span className="px-2.5 py-0.5 rounded-lg bg-white border border-[#CBD5E1] text-xs font-mono font-extrabold text-[#172554]">
-                  {activeSession.vehiclePlate}
-                </span>
-                <span className="text-xs text-[#64748B] font-medium">
-                  {activeSession.vehicleModel}
+                  {activeSession.bookingId || activeSession.id}
                 </span>
               </div>
             </div>
@@ -84,12 +81,12 @@ export default function RecentActivity({ activeSession, recentSessions = [] }) {
               >
                 <div className="flex items-start gap-3">
                   <div className="p-2 rounded-xl bg-[#EFF6FF] text-[#2563EB] border border-[#BFDBFE] shrink-0 mt-0.5">
-                    <Car className="w-4 h-4" />
+                    <Ticket className="w-4 h-4" />
                   </div>
                   <div>
                     <h5 className="font-bold text-[#163A70]">{sess.locationName}</h5>
                     <p className="text-[11px] text-[#64748B] mt-0.5">
-                      Driver: <strong className="text-[#172554]">{sess.driverName}</strong> • Plate: <span className="font-mono font-bold text-[#2563EB]">{sess.vehiclePlate}</span> • {sess.durationMinutes} mins
+                      Booking: <span className="font-mono font-bold text-[#2563EB]">{sess.bookingId || sess.id}</span> • Bay: {sess.slotNumber || '—'} • {sess.durationMinutes} mins
                     </p>
                     <span className="text-[10px] text-[#94A3B8] mt-1 block">
                       {formatDateTime(sess.entryTime)}

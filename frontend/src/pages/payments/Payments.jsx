@@ -1,16 +1,19 @@
 import { useState, useEffect } from 'react';
 import { paymentService } from '../../services/paymentService';
 import { useAuth } from '../../context/AuthContext';
+import { usePwa } from '../../context/PwaContext';
 import PaymentCard from '../../components/payment/PaymentCard';
 import Loader from '../../components/common/Loader';
 import EmptyState from '../../components/common/EmptyState';
 import Modal from '../../components/common/Modal';
+import Button from '../../components/common/Button';
 import DemoDataBar from '../../components/common/DemoDataBar';
-import { CreditCard, CheckCircle2 } from 'lucide-react';
+import { CreditCard, CheckCircle2, WifiOff } from 'lucide-react';
 import { formatCurrency, formatDateTime } from '../../utils/formatters';
 
 export default function Payments() {
   const { isSampleMode, sampleProfile } = useAuth();
+  const { isOnline } = usePwa();
   const [payments, setPayments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedPayment, setSelectedPayment] = useState(null);
@@ -30,24 +33,33 @@ export default function Payments() {
 
   return (
     <div className="space-y-5 animate-fade-in">
-      {/* Visible Demo Data Controls */}
       <DemoDataBar />
 
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <h2 className="text-xl sm:text-2xl font-extrabold text-[#163A70]">
-              Payment Records &amp; Invoices
+            <h2 className="text-2xl font-extrabold text-[#09090B]">
+              Payments &amp; Receipts
             </h2>
             {isSampleMode && (
-              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#EFF6FF] text-[#2563EB] border border-[#BFDBFE]">
-                Sample Receipts ({sampleProfile?.name || 'Demo'})
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#F3F4F6] text-[#09090B]">
+                Demo ({sampleProfile?.name})
               </span>
             )}
           </div>
-          <p className="text-xs text-[#64748B] mt-0.5">
-            Verified Indian Rupee (₹) transaction logs and parking receipts across Mysore hubs.
+          <p className="text-xs text-[#71717A] mt-0.5">
+            INR transaction logs and test receipts across Mysore hubs.
           </p>
+          <span className="inline-flex items-center gap-1.5 mt-1.5 px-2.5 py-0.5 rounded-full bg-[#EAF3FF] border border-[#E5EAF1] text-[10px] font-bold text-[#17365D]">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#1769D2]" />
+            Test mode, no money moves
+          </span>
+          {!isOnline && (
+            <p className="text-xs text-amber-700 font-semibold mt-1 flex items-center gap-1.5">
+              <WifiOff className="w-3.5 h-3.5" />
+              <span>Offline mode — showing saved receipts stored on this device.</span>
+            </p>
+          )}
         </div>
       </div>
 
@@ -57,7 +69,7 @@ export default function Payments() {
         <EmptyState
           icon={CreditCard}
           title="No payment records found"
-          description="Once you complete a parking session or settle a bay charge, your verified receipts will be recorded here."
+          description="Completed parking sessions and bay settlements will appear here."
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -71,7 +83,6 @@ export default function Payments() {
         </div>
       )}
 
-      {/* Receipt Modal */}
       <Modal
         isOpen={!!selectedPayment}
         onClose={() => setSelectedPayment(null)}
@@ -79,48 +90,49 @@ export default function Payments() {
       >
         {selectedPayment && (
           <div className="space-y-4 text-xs">
-            <div className="text-center py-4 bg-[#EFF6FF] rounded-2xl border border-[#BFDBFE] space-y-1">
-              <span className="text-[10px] text-[#64748B] uppercase tracking-wider font-extrabold">Total Amount Paid</span>
-              <p className="text-3xl font-extrabold text-[#2563EB]">
+            <div className="text-center py-5 bg-[#F6F6F6] rounded-2xl border border-[#E5E7EB] space-y-1.5">
+              <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#EAF3FF] text-[#1769D2] border border-[#E5EAF1]">
+                {selectedPayment.verificationStatus === 'Unverified' ? 'Unverified' : 'TEST RECEIPT'}
+              </span>
+              <span className="text-[10px] text-[#71717A] uppercase tracking-wider font-bold block">Total Paid</span>
+              <p className="text-3xl font-extrabold text-[#09090B] tabular-nums">
                 {formatCurrency(selectedPayment.amount)}
               </p>
-              <span className="inline-flex items-center gap-1 text-[10px] text-emerald-700 font-bold bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full mt-1">
+              <span className="inline-flex items-center gap-1 text-[10px] text-emerald-700 font-bold bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
                 <CheckCircle2 className="w-3 h-3" />
                 {selectedPayment.status}
               </span>
             </div>
 
-            <div className="space-y-2.5 bg-[#F8FAFC] p-4 rounded-xl border border-[#E2E8F0]">
-              <div className="flex justify-between text-[#64748B]">
-                <span>Parking Hub:</span>
-                <strong className="text-[#172554]">{selectedPayment.locationName}</strong>
+            <div className="space-y-2.5 bg-[#F6F6F6] p-4 rounded-xl border border-[#E5E7EB]">
+              <div className="flex justify-between text-[#71717A]">
+                <span>Parking Hub</span>
+                <strong className="text-[#09090B]">{selectedPayment.locationName}</strong>
               </div>
-              <div className="flex justify-between text-[#64748B]">
-                <span>Vehicle Registration:</span>
-                <strong className="font-mono text-[#2563EB]">{selectedPayment.vehiclePlate}</strong>
+              <div className="flex justify-between text-[#71717A]">
+                <span>Booking ID</span>
+                <strong className="font-mono text-[#09090B]">
+                  {selectedPayment.bookingId || selectedPayment.transactionId}
+                </strong>
               </div>
-              <div className="flex justify-between text-[#64748B]">
-                <span>Date &amp; Time:</span>
-                <strong className="text-[#172554]">{formatDateTime(selectedPayment.date)}</strong>
+              <div className="flex justify-between text-[#71717A]">
+                <span>Date &amp; Time</span>
+                <strong className="text-[#09090B]">{formatDateTime(selectedPayment.date)}</strong>
               </div>
-              <div className="flex justify-between text-[#64748B]">
-                <span>Payment Method:</span>
-                <strong className="text-[#172554]">{selectedPayment.paymentMethod}</strong>
+              <div className="flex justify-between text-[#71717A]">
+                <span>Payment Method</span>
+                <strong className="text-[#09090B]">{selectedPayment.paymentMethod}</strong>
               </div>
-              <div className="flex justify-between text-[#64748B] pt-2 border-t border-[#E2E8F0]">
-                <span>Transaction Ref ID:</span>
-                <strong className="font-mono text-[11px] text-[#172554]">{selectedPayment.transactionId}</strong>
+              <div className="flex justify-between text-[#71717A] pt-2 border-t border-[#E5E7EB]">
+                <span>Transaction Ref</span>
+                <strong className="font-mono text-[11px] text-[#09090B]">{selectedPayment.transactionId}</strong>
               </div>
             </div>
 
             <div className="pt-2 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setSelectedPayment(null)}
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-[#2563EB] hover:bg-blue-700 text-white transition-colors cursor-pointer"
-              >
+              <Button variant="primary" size="sm" onClick={() => setSelectedPayment(null)}>
                 Close Receipt
-              </button>
+              </Button>
             </div>
           </div>
         )}

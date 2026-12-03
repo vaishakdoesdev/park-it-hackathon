@@ -2,7 +2,7 @@ import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard,
   Compass,
-  Car,
+  QrCode,
   Clock,
   CreditCard,
   Settings,
@@ -12,8 +12,10 @@ import {
   ChevronLeft,
   ChevronRight,
   MapPin,
+  Download,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { usePwa } from '../../context/PwaContext';
 import { LOGO_PATH } from '../../utils/constants';
 
 export default function Sidebar({
@@ -22,14 +24,14 @@ export default function Sidebar({
   isCollapsed,
   onToggleCollapse,
 }) {
-  const { user, currentLocation, logout } = useAuth();
+  const { currentLocation, logout } = useAuth();
+  const { isInstalled, canInstall, promptInstall } = usePwa();
 
-  // Exactly the 8 options specified in Requirement 12
   const sidebarLinks = [
-    { to: '/home', label: 'Home / Dashboard', icon: LayoutDashboard },
+    { to: '/home', label: 'Home', icon: LayoutDashboard },
     { to: '/explore', label: 'Explore Parking', icon: Compass },
-    { to: '/vehicles', label: 'My Vehicles', icon: Car },
-    { to: '/parking-history', label: 'Parking History', icon: Clock },
+    { to: '/scan', label: 'Scan Location QR', icon: QrCode },
+    { to: '/parking-history', label: 'My Orders & History', icon: Clock },
     { to: '/payments', label: 'Payments', icon: CreditCard },
     { to: '/settings', label: 'Settings', icon: Settings },
     { to: '/support', label: 'Help & Support', icon: HelpCircle },
@@ -37,74 +39,75 @@ export default function Sidebar({
 
   return (
     <>
-      {/* Mobile Drawer Backdrop */}
       {isOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/40 backdrop-blur-xs md:hidden"
+          className="fixed inset-0 z-[90] bg-[#172B46]/40 backdrop-blur-xs md:hidden"
           onClick={onClose}
+          aria-hidden="true"
         />
       )}
 
-      {/* Sidebar Container */}
       <aside
-        className={`fixed md:sticky top-0 inset-y-0 left-0 z-40 bg-white border-r border-[#E2E8F0] text-[#172554] flex flex-col justify-between transition-all duration-200 shadow-sm ${
-          isCollapsed ? 'md:w-20' : 'md:w-64'
+        className={`fixed md:sticky top-0 inset-y-0 left-0 ${
+          isOpen ? 'z-[100]' : 'z-30'
+        } bg-white border-r border-[#D6E6FF] text-[#172B46] flex flex-col justify-between transition-all duration-200 ${
+          isCollapsed ? 'md:w-[76px]' : 'md:w-64'
         } ${
-          isOpen ? 'translate-x-0 w-72' : '-translate-x-full md:translate-x-0'
+          isOpen ? 'translate-x-0 w-72 shadow-2xl' : '-translate-x-full md:translate-x-0'
         }`}
       >
         <div>
           {/* Header */}
-          <div className="p-4 border-b border-[#E2E8F0] flex items-center justify-between">
+          <div className="h-16 px-4 border-b border-[#D6E6FF] flex items-center justify-between">
             <div className="flex items-center gap-3 overflow-hidden">
-              <div className="w-10 h-10 flex items-center justify-center rounded-xl bg-white border border-[#CBD5E1] p-1 overflow-hidden shrink-0 shadow-xs">
+              <div className="w-9 h-9 flex items-center justify-center rounded-xl bg-[#EAF3FF] border border-[#D6E6FF] p-1 overflow-hidden shrink-0">
                 <img
                   src={LOGO_PATH}
-                  alt="PARKit Logo"
+                  alt="PRAKit Logo"
                   className="w-full h-full object-contain"
                 />
               </div>
               {!isCollapsed && (
                 <div className="truncate">
-                  <h1 className="text-base font-extrabold tracking-tight text-[#163A70] leading-none truncate">
-                    PARKit
+                  <h1 className="text-base font-extrabold tracking-tight text-[#172B46] leading-none truncate">
+                    PRAKit
                   </h1>
-                  <p className="text-[10px] text-[#2563EB] font-bold tracking-wider uppercase mt-1 truncate">
-                    Smart Parking
+                  <p className="text-[10px] text-[#526580] font-medium mt-1 truncate">
+                    Driver App
                   </p>
                 </div>
               )}
             </div>
 
-            {/* Mobile close button */}
             <button
               type="button"
               onClick={onClose}
-              className="md:hidden p-1.5 rounded-lg text-[#64748B] hover:text-[#172554] hover:bg-[#F8FAFC] cursor-pointer"
+              className="md:hidden p-1.5 rounded-full text-[#71717A] hover:text-[#09090B] hover:bg-[#F3F4F6] cursor-pointer"
+              aria-label="Close sidebar"
             >
               <X className="w-5 h-5" />
             </button>
 
-            {/* Desktop collapse toggle */}
             <button
               type="button"
               onClick={onToggleCollapse}
-              className="hidden md:flex p-1 rounded-lg text-[#64748B] hover:text-[#163A70] hover:bg-[#EFF6FF] cursor-pointer"
+              className="hidden md:flex p-1.5 rounded-lg text-[#71717A] hover:text-[#09090B] hover:bg-[#F3F4F6] cursor-pointer"
               title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
               {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
             </button>
           </div>
 
-          {/* Location Chip in Sidebar */}
+          {/* Operating City Chip */}
           {!isCollapsed && (
-            <div className="px-4 py-2.5 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center gap-2 text-xs">
-              <MapPin className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
+            <div className="mx-3 mt-3 px-3 py-2.5 rounded-xl bg-[#EAF3FF] border border-[#D6E6FF] flex items-center gap-2.5 text-xs">
+              <MapPin className="w-3.5 h-3.5 text-[#1769D2] shrink-0" />
               <div className="truncate">
-                <span className="text-[9px] uppercase font-bold text-[#64748B] block leading-none">
-                  Operating City
+                <span className="text-[10px] text-[#526580] font-medium block leading-none">
+                  Operating Area
                 </span>
-                <span className="font-bold text-[#163A70] truncate text-[11px] block mt-0.5">
+                <span className="font-semibold text-[#172B46] truncate text-xs block mt-0.5">
+                  {currentLocation?.locality ? `${currentLocation.locality}, ` : ''}
                   {currentLocation?.district || 'Mysore (Mysuru)'}
                 </span>
               </div>
@@ -121,37 +124,53 @@ export default function Sidebar({
                   to={link.to}
                   onClick={() => onClose && onClose()}
                   className={({ isActive }) =>
-                    `flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
+                    `flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all ${
                       isActive
-                        ? 'bg-[#2563EB] text-white shadow-md shadow-blue-500/20'
-                        : 'text-[#64748B] hover:text-[#172554] hover:bg-[#EFF6FF]'
+                        ? 'bg-[#1769D2] text-white font-semibold shadow-xs'
+                        : 'text-[#526580] hover:text-[#172B46] hover:bg-[#EAF3FF]'
                     } ${isCollapsed ? 'justify-center px-2' : ''}`
                   }
                   title={isCollapsed ? link.label : undefined}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
-                  {!isCollapsed && <span>{link.label}</span>}
+                  {!isCollapsed && <span className="truncate">{link.label}</span>}
                 </NavLink>
               );
             })}
           </nav>
         </div>
 
-        {/* Footer: Driver Details & Logout (Sidebar Option 8) */}
-        <div className="p-3 border-t border-[#E2E8F0] bg-[#F8FAFC]">
+        {/* Footer Install & Logout */}
+        <div className="p-3 border-t border-[#D6E6FF] space-y-1.5">
+          {!isInstalled && (
+            <button
+              type="button"
+              onClick={() => {
+                if (onClose) onClose();
+                promptInstall();
+              }}
+              className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-[#172B46] bg-[#EAF3FF] hover:bg-[#D6E6FF] transition-colors cursor-pointer ${
+                isCollapsed ? 'justify-center px-2' : ''
+              }`}
+              title={canInstall ? 'Install PRAKit App' : 'How to Install PRAKit App'}
+            >
+              <Download className="w-4 h-4 shrink-0" />
+              {!isCollapsed && <span>{canInstall ? 'Install App' : 'Install Instructions'}</span>}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
               if (onClose) onClose();
               logout();
             }}
-            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer ${
+            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-red-600 hover:bg-red-50 transition-colors cursor-pointer ${
               isCollapsed ? 'justify-center px-2' : ''
             }`}
             title="Log Out"
           >
             <LogOut className="w-4 h-4 shrink-0" />
-            {!isCollapsed && <span>Logout</span>}
+            {!isCollapsed && <span>Log out</span>}
           </button>
         </div>
       </aside>

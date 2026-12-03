@@ -1,16 +1,17 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { sessionService } from '../../services/sessionService';
 import ParkingHistoryCard from '../../components/history/ParkingHistoryCard';
 import Loader from '../../components/common/Loader';
 import EmptyState from '../../components/common/EmptyState';
-import { Clock, Car, ChevronRight, Info } from 'lucide-react';
+import { Clock } from 'lucide-react';
 import { SESSION_STATUS } from '../../utils/constants';
 
 export default function Sessions() {
+  const navigate = useNavigate();
   const [sessions, setSessions] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState('ALL'); // 'ALL' | 'ACTIVE' | 'COMPLETED'
+  const [filter, setFilter] = useState('ALL');
 
   useEffect(() => {
     const loadSessions = async () => {
@@ -35,30 +36,24 @@ export default function Sessions() {
     <div className="space-y-5 animate-fade-in">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-xl sm:text-2xl font-extrabold text-[#163A70]">
-              Parking Sessions
-            </h2>
-            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#EFF6FF] text-[#2563EB] border border-[#BFDBFE]">
-              DEMO DATA
-            </span>
-          </div>
-          <p className="text-xs text-[#64748B] mt-0.5">
-            Active Mysore vehicle parking sessions and completed trip summaries.
+          <h2 className="text-2xl font-extrabold text-[#172B46]">
+            Parking Sessions
+          </h2>
+          <p className="text-xs text-[#71717A] mt-0.5">
+            Active QR check-in passes and completed trip summaries.
           </p>
         </div>
 
-        {/* Status Filter Tabs */}
-        <div className="flex items-center p-1 rounded-xl bg-white border border-[#CBD5E1] shadow-xs">
+        <div className="flex items-center p-1 rounded-xl bg-white border border-[#E5E7EB]">
           {['ALL', 'ACTIVE', 'COMPLETED'].map((tab) => (
             <button
               key={tab}
               type="button"
               onClick={() => setFilter(tab)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                 filter === tab
-                  ? 'bg-[#2563EB] text-white shadow-xs'
-                  : 'text-[#64748B] hover:text-[#163A70]'
+                  ? 'bg-[#1769D2] text-white'
+                  : 'text-[#71717A] hover:text-[#172B46]'
               }`}
             >
               {tab.charAt(0) + tab.slice(1).toLowerCase()}
@@ -81,7 +76,7 @@ export default function Sessions() {
             <ParkingHistoryCard
               key={sess.id}
               session={sess}
-              onViewDetails={(s) => window.location.href = `/sessions/${s.id}`}
+              onViewDetails={(s) => navigate(`/sessions/${s.id}`)}
             />
           ))}
         </div>

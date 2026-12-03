@@ -1,6 +1,6 @@
-// Application Constants for PARKit
+// Application Constants for PRAKit
 
-export const APP_NAME = 'PARKit';
+export const APP_NAME = 'PRAKit';
 export const APP_TAGLINE = 'Find it. Park it. Move on.';
 export const APP_IDENTIFIER = 'com.parkit.smartparking';
 export const LOGO_PATH = '/images/parkit-logo.png';
@@ -17,7 +17,7 @@ export const SLOT_STATUS = {
   UNCERTAIN: 'UNCERTAIN',
 };
 
-// Visual colors matching brand system (Green ONLY for available parking status)
+// Visual colors matching slot status system (Green = Available, Red = Occupied, Yellow = Uncertain)
 export const STATUS_COLORS = {
   EMPTY: {
     badge: 'badge-empty',
@@ -25,26 +25,26 @@ export const STATUS_COLORS = {
     text: 'text-emerald-700',
     bg: 'bg-emerald-50',
     border: 'border-emerald-200',
-    label: 'Empty / Available',
+    label: 'Available',
     description: 'Confirmed empty space ready for parking.',
   },
   OCCUPIED: {
     badge: 'badge-occupied',
     hex: '#DC2626',
-    text: 'text-rose-700',
-    bg: 'bg-rose-50',
-    border: 'border-rose-200',
+    text: 'text-red-700',
+    bg: 'bg-red-50',
+    border: 'border-red-200',
     label: 'Occupied',
-    description: 'Space currently occupied by another vehicle.',
+    description: 'Space currently occupied.',
   },
   UNCERTAIN: {
     badge: 'badge-uncertain',
-    hex: '#D97706',
-    text: 'text-amber-700',
-    bg: 'bg-amber-50',
-    border: 'border-amber-200',
+    hex: '#EAB308',
+    text: 'text-yellow-800',
+    bg: 'bg-yellow-50',
+    border: 'border-yellow-300',
     label: 'Uncertain',
-    description: 'Occluded or pending vision verification. NOT counted as available.',
+    description: 'Occluded or pending owner review. NOT counted as available.',
   },
 };
 

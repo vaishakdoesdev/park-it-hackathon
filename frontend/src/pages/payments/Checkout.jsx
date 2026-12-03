@@ -1,10 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { locationService } from '../../services/locationService';
-import { vehicleService } from '../../services/vehicleService';
-import { paymentService } from '../../services/paymentService';
 import { sessionService } from '../../services/sessionService';
+import { paymentService } from '../../services/paymentService';
 import { useAuth } from '../../context/AuthContext';
+import { usePwa } from '../../context/PwaContext';
 import PaymentSummary from '../../components/payment/PaymentSummary';
 import CheckoutForm from '../../components/payment/CheckoutForm';
 import StripeTestModal from '../../components/payment/StripeTestModal';
@@ -12,264 +12,334 @@ import Modal from '../../components/common/Modal';
 import Button from '../../components/common/Button';
 import Loader from '../../components/common/Loader';
 import ErrorState from '../../components/common/ErrorState';
-import { ArrowLeft, ShieldCheck, AlertCircle, CheckCircle2, Sparkles } from 'lucide-react';
+import { ArrowLeft, WifiOff, Ticket, History, ExternalLink } from 'lucide-react';
 import { useNotification } from '../../context/NotificationContext';
-import { formatCurrency } from '../../utils/formatters';
+import { SLOT_STATUS } from '../../utils/constants';
 
 export default function Checkout() {
   const { locationId } = useParams();
   const [searchParams] = useSearchParams();
-  const slotId = searchParams.get('slot_id');
+  const initialSlotParam = searchParams.get('slot') || '';
+  const extendSessionId = searchParams.get('extendSessionId') || '';
   const navigate = useNavigate();
-  const { isSampleMode } = useAuth();
-  const { addToast } = useNotification();
+  const { isSampleMode, user } = useAuth();
+  const { isOnline } = usePwa();
+  const { addToast, notifyEvent, scheduleExpiryReminder } = useNotification();
 
   const [location, setLocation] = useState(null);
-  const [vehicles, setVehicles] = useState([]);
+  const [extendingSession, setExtendingSession] = useState(null);
+  const [selectedSlotNumber, setSelectedSlotNumber] = useState(initialSlotParam);
+  const [durationHours, setDurationHours] = useState(extendSessionId ? 1 : 2);
   const [loading, setLoading] = useState(true);
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [stripeSimOpen, setStripeSimOpen] = useState(false);
+  const [stripeLinkModalOpen, setStripeLinkModalOpen] = useState(false);
+  const [pendingPayload, setPendingPayload] = useState(null);
+  const finalizingRef = useRef(false);
 
-  // Stripe test modal state
-  const [stripeModalOpen, setStripeModalOpen] = useState(false);
-  const [gatewayModalOpen, setGatewayModalOpen] = useState(false);
-  const [pendingSessionData, setPendingSessionData] = useState(null);
+  const rawStripeLink = import.meta?.env?.VITE_STRIPE_PAYMENT_LINK?.trim() || '';
+  const isValidStripeTestLink = /^https:\/\/buy\.stripe\.com\/test_[a-zA-Z0-9]+/.test(rawStripeLink);
 
   useEffect(() => {
     const fetchData = async () => {
+      if (!isOnline) {
+        setLoading(false);
+        return;
+      }
       setLoading(true);
+      setError(null);
       try {
-        const [locRes, vehRes] = await Promise.all([
-          locationService.getLocationById(locationId),
-          vehicleService.getUserVehicles(),
-        ]);
+        const locRes = await locationService.getLocationById(locationId);
+        if (locRes?.isOffline || !locRes?.data) {
+          setError('Internet connection required to load live slot checkout.');
+          return;
+        }
         setLocation(locRes.data);
-        setVehicles(vehRes.data || []);
-      } catch (err) {
+
+        if (extendSessionId) {
+          const sessRes = await sessionService.getSessionById(extendSessionId);
+          if (sessRes?.data) {
+            setExtendingSession(sessRes.data);
+            setSelectedSlotNumber(sessRes.data.slotNumber || initialSlotParam || 'Bay 01');
+          }
+        } else if (!initialSlotParam) {
+          const firstEmpty = locRes.data?.slots?.find((s) => s.status === SLOT_STATUS.EMPTY);
+          if (firstEmpty?.number) setSelectedSlotNumber(firstEmpty.number);
+        }
+      } catch {
         setError('Unable to load checkout details for this parking hub.');
       } finally {
         setLoading(false);
       }
     };
     fetchData();
-  }, [locationId]);
+  }, [locationId, isOnline, initialSlotParam, extendSessionId]);
 
-  const chosenSlot = (location?.slots || []).find(s => s.id === slotId);
-  const isChosenSlotOccupied = chosenSlot && (chosenSlot.status === 'OCCUPIED' || chosenSlot.isOccupied);
+  const availableSlots = (location?.slots || []).filter((s) => s.status === SLOT_STATUS.EMPTY);
 
-  const handleCheckoutSubmit = async ({ vehiclePlate, durationHours, hourlyRate, paymentMethod }) => {
-    if (isChosenSlotOccupied) {
-      addToast(`Bay #${slotId} is currently occupied and cannot be reserved.`, 'error');
+  const finalizeUpiResult = async ({
+    status,
+    transactionId,
+    paymentMethod,
+    error: payErr,
+    verificationLabel,
+  }) => {
+    if (finalizingRef.current) return;
+    finalizingRef.current = true;
+    setStripeSimOpen(false);
+    setStripeLinkModalOpen(false);
+
+    if (!pendingPayload) {
+      finalizingRef.current = false;
       return;
     }
 
+    // Failure, cancel, or timeout: do NOT confirm booking, release slot
+    if (status === 'FAILED' || status === 'CANCELLED' || status === 'TIMEOUT') {
+      const failTxn =
+        `UPI_${status}_` + Date.now().toString(36).toUpperCase();
+      notifyEvent({
+        title:
+          status === 'TIMEOUT'
+            ? 'UPI Request Timed Out'
+            : status === 'CANCELLED'
+            ? 'UPI Payment Cancelled'
+            : 'UPI Payment Failed',
+        body: payErr || 'Booking was not confirmed and the slot remains released.',
+        type: 'error',
+        toastMessage: payErr || 'Payment not completed.',
+      });
+      finalizingRef.current = false;
+      navigate(
+        `/payment-result?session_id=${encodeURIComponent(failTxn)}&status=${status.toLowerCase()}&amount=${
+          pendingPayload.amountPaid
+        }&location_id=${locationId}&slot=${encodeURIComponent(
+          pendingPayload.slotNumber
+        )}&hub=${encodeURIComponent(pendingPayload.locationName)}&error=${encodeURIComponent(
+          payErr || 'Payment was not completed.'
+        )}`,
+        { replace: true }
+      );
+      return;
+    }
+
+    const txn = transactionId || 'UPI_TEST_' + Date.now().toString(36).toUpperCase();
+    const methodLabel = paymentMethod || 'UPI (test)';
+    const verification = verificationLabel || 'TEST';
+
+    let savedSession;
+    if (extendSessionId) {
+      savedSession = await sessionService.extendSession(
+        extendSessionId,
+        pendingPayload.durationMinutes,
+        pendingPayload.amountPaid,
+        txn
+      );
+    } else {
+      savedSession = await sessionService.recordSession({
+        ...pendingPayload,
+        paymentMethod: methodLabel,
+        transactionId: txn,
+        verificationStatus: verification,
+      });
+    }
+    const finalBookingId = savedSession?.bookingId || pendingPayload.bookingId;
+
+    await paymentService.recordPayment({
+      bookingId: finalBookingId,
+      locationName: location?.name,
+      amount: pendingPayload.amountPaid,
+      paymentMethod: methodLabel,
+      transactionId: txn,
+      status: 'COMPLETED',
+      verificationStatus: verification,
+      source: isSampleMode ? 'DEMO' : 'TEST',
+    });
+
+    notifyEvent({
+      title: extendSessionId ? 'Parking Extended (UPI test)' : 'Booking Confirmed (UPI test)',
+      body: `${finalBookingId} · ${location?.name} (${pendingPayload.slotNumber})`,
+      type: 'success',
+      toastMessage: `Booking ${finalBookingId} confirmed!`,
+    });
+    scheduleExpiryReminder({ ...pendingPayload, ...savedSession, bookingId: finalBookingId });
+
+    finalizingRef.current = false;
+    navigate(
+      `/payment-result?session_id=${encodeURIComponent(txn)}&booking_id=${encodeURIComponent(
+        finalBookingId
+      )}&status=success&amount=${pendingPayload.amountPaid}&location_id=${locationId}&slot=${encodeURIComponent(
+        pendingPayload.slotNumber
+      )}&hub=${encodeURIComponent(pendingPayload.locationName)}&method=${encodeURIComponent(
+        methodLabel
+      )}&verification=${encodeURIComponent(verification)}`,
+      { replace: true }
+    );
+  };
+
+  const handleCheckoutSubmit = async ({
+    durationHours: hrs,
+    hourlyRate,
+    slotNumber,
+  }) => {
+    if (!isOnline) {
+      addToast('Booking and payment require an internet connection.', 'error');
+      return;
+    }
+    if (checkoutLoading || stripeSimOpen || stripeLinkModalOpen) return;
+
     setCheckoutLoading(true);
-    const subtotal = durationHours * hourlyRate;
-    const taxes = Math.round(subtotal * 0.18 * 100) / 100; // 18% GST standard
+    const subtotal = hrs * hourlyRate;
+    const taxes = Math.round(subtotal * 0.18 * 100) / 100;
     const calculatedAmount = subtotal + taxes;
+    const now = new Date();
+    const endTime = new Date(now.getTime() + hrs * 3600000).toISOString();
+    const bookingId = 'BK-' + Date.now().toString(36).toUpperCase();
 
     const sessionPayload = {
+      bookingId,
       locationId,
       locationName: location?.name || 'Mysore Hub',
       locationAddress: location?.address || 'Mysore',
-      vehiclePlate,
-      durationMinutes: durationHours * 60,
+      driverName: user?.name || 'Driver',
+      slotNumber: slotNumber || selectedSlotNumber || 'Bay 01',
+      durationMinutes: hrs * 60,
       hourlyRate,
       amountPaid: calculatedAmount,
-      paymentMethod,
-      entryTime: new Date().toISOString(),
+      paymentMethod: 'UPI (test)',
+      entryTime: now.toISOString(),
+      endTime,
       status: 'ACTIVE',
     };
 
-    setPendingSessionData(sessionPayload);
+    setPendingPayload(sessionPayload);
+    setCheckoutLoading(false);
 
-    try {
-      const res = await paymentService.createCheckoutSession({
-        locationId,
-        slotId: slotId || undefined,
-        vehiclePlate,
-        durationHours,
-        amount: calculatedAmount,
-        paymentMethod,
-      });
-
-      // If backend provides a Stripe hosted checkout URL, redirect to it
-      if (res.data?.url && res.data.url.startsWith('http')) {
-        window.location.href = res.data.url;
-        return;
-      }
-
-      // If payment method is Stripe or user is testing checkout
-      if (paymentMethod.toLowerCase().includes('stripe') || !res.isLive) {
-        setStripeModalOpen(true);
-      } else if (isSampleMode) {
-        await sessionService.recordSession(sessionPayload);
-        await paymentService.recordPayment({
-          locationName: location?.name,
-          vehiclePlate,
-          amount: calculatedAmount,
-          paymentMethod,
-          transactionId: 'STRIPE_TEST_' + Date.now().toString(36).toUpperCase(),
-          status: 'COMPLETED',
-        });
-        navigate(`/payment-result?session_id=STRIPE_TEST_${Date.now()}&status=success&amount=${calculatedAmount}&location_id=${locationId}`);
-      } else {
-        setGatewayModalOpen(true);
-      }
-    } catch (err) {
-      const msg = err.message || 'Unable to proceed with checkout.';
-      addToast(msg, 'error');
-      // If error was 409 or explicit conflict, do NOT open the test modal
-      if (err.statusCode !== 409 && !msg.toLowerCase().includes('occupied')) {
-        setStripeModalOpen(true);
-      }
-    } finally {
-      setCheckoutLoading(false);
-    }
-  };
-
-  const handleStripePaymentComplete = async ({ status, transactionId, paymentMethod, error }) => {
-    setStripeModalOpen(false);
-
-    if (status === 'COMPLETED') {
-      const txn = transactionId || 'STRIPE_TEST_' + Date.now().toString(36).toUpperCase();
-      // Record session & payment
-      await sessionService.recordSession({
-        ...pendingSessionData,
-        transactionId: txn,
-      });
-
-      await paymentService.recordPayment({
-        locationName: location?.name,
-        vehiclePlate: pendingSessionData?.vehiclePlate,
-        amount: pendingSessionData?.amountPaid,
-        paymentMethod: paymentMethod || 'Stripe Test Checkout',
-        transactionId: txn,
-        status: 'COMPLETED',
-        source: isSampleMode ? 'DEMO' : 'TEST',
-      });
-
-      navigate(`/payment-result?session_id=${txn}&status=success&amount=${pendingSessionData?.amountPaid}&location_id=${locationId}`);
+    if (isValidStripeTestLink) {
+      window.open(rawStripeLink, '_blank', 'noopener,noreferrer');
+      setStripeLinkModalOpen(true);
     } else {
-      // Payment failure state
-      const failTxn = 'STRIPE_FAIL_' + Date.now().toString(36).toUpperCase();
-      navigate(`/payment-result?session_id=${failTxn}&status=failure&amount=${pendingSessionData?.amountPaid}&location_id=${locationId}&error=${encodeURIComponent(error || 'Card was declined')}`);
+      setStripeSimOpen(true);
     }
   };
 
-  const handleActivateAtBay = async () => {
-    if (!pendingSessionData) return;
-    await sessionService.recordSession(pendingSessionData);
-    addToast('Parking session activated! Settle charge on arrival at the bay.', 'success');
-    setGatewayModalOpen(false);
-    navigate('/parking-history');
-  };
+  if (!isOnline) {
+    return (
+      <div className="bg-white rounded-3xl border border-[#E5EAF1] p-8 text-center space-y-4 shadow-xs max-w-lg mx-auto">
+        <div className="w-12 h-12 rounded-2xl bg-[#EAF3FF] text-[#1769D2] mx-auto flex items-center justify-center">
+          <WifiOff className="w-6 h-6" />
+        </div>
+        <div className="space-y-1.5">
+          <h2 className="text-lg font-extrabold text-[#172B46]">Booking &amp; payment need internet</h2>
+          <p className="text-xs sm:text-sm text-[#718096] leading-relaxed">
+            You are offline. Reconnect to complete a slot reservation or UPI payment. Saved bookings and history remain viewable offline.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+          <Link to="/sessions">
+            <Button type="button" variant="primary" size="sm" icon={Ticket}>
+              Saved Bookings
+            </Button>
+          </Link>
+          <Link to="/parking-history">
+            <Button type="button" variant="secondary" size="sm" icon={History}>
+              Bookings History
+            </Button>
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
-  if (loading) return <Loader text="Preparing checkout gateway..." />;
+  if (loading) return <Loader text="Preparing UPI checkout..." />;
   if (error || !location) return <ErrorState message={error || 'Location not found'} onRetry={() => navigate('/home')} />;
 
   return (
     <div className="max-w-4xl mx-auto space-y-5 animate-fade-in">
-      <Link
-        to={`/parking/${location.id}`}
-        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#64748B] hover:text-[#2563EB]"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        <span>Back to Parking Details</span>
-      </Link>
-
-      <div>
-        <h2 className="text-xl sm:text-2xl font-extrabold text-[#163A70]">
-          Session Checkout &amp; Payment
-        </h2>
-        <p className="text-xs text-[#64748B] mt-0.5">
-          Select your vehicle, duration, and test payment method in Indian Rupees (₹) to activate parking.
-        </p>
+      <div className="flex items-center gap-3">
+        <Link
+          to={extendSessionId ? '/parking-history' : `/parking/${location.id}`}
+          className="w-10 h-10 rounded-full bg-white border border-[#E5EAF1] flex items-center justify-center text-[#172B46] hover:bg-[#EAF3FF] transition-colors shrink-0"
+          aria-label="Go back"
+        >
+          <ArrowLeft className="w-4 h-4" />
+        </Link>
+        <div>
+          <h2 className="text-xl sm:text-2xl font-extrabold text-[#172B46]">
+            {extendSessionId ? 'Add Parking Time' : 'UPI Checkout'}
+          </h2>
+          <p className="text-xs text-[#718096] mt-0.5">
+            {extendSessionId
+              ? `Extending active booking ${extendingSession?.bookingId || ''}`
+              : 'Review booking summary and pay with UPI (via Stripe, test mode).'}
+          </p>
+        </div>
       </div>
 
-      {slotId && (
-        <div className={`p-3.5 rounded-xl border text-xs flex items-center justify-between gap-3 ${
-          isChosenSlotOccupied ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-emerald-50 border-emerald-200 text-emerald-800'
-        }`}>
-          <div className="flex items-center gap-2">
-            <span className="text-base">{isChosenSlotOccupied ? '🚫' : '✓'}</span>
-            <span>
-              Reserving Bay <strong>#{slotId}</strong>: {isChosenSlotOccupied ? 'Currently Occupied (Cannot Book)' : 'Verified Available'}
-            </span>
-          </div>
-          {isChosenSlotOccupied && (
-            <Link
-              to={`/parking/${location.id}`}
-              className="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold text-[11px] hover:bg-rose-700 shrink-0"
-            >
-              Choose Other Bay
-            </Link>
-          )}
-        </div>
-      )}
-
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-        {/* Form */}
         <CheckoutForm
           location={location}
-          vehicles={vehicles}
+          availableSlots={availableSlots}
+          selectedSlotNumber={selectedSlotNumber}
+          onSlotChange={setSelectedSlotNumber}
+          durationHours={durationHours}
+          onDurationChange={setDurationHours}
           onSubmitCheckout={handleCheckoutSubmit}
           loading={checkoutLoading}
+          isExtension={!!extendSessionId}
+          baseStartTime={extendSessionId ? extendingSession?.endTime : null}
         />
 
-        {/* Breakdown & Disclaimers */}
         <PaymentSummary
           location={location}
-          vehicle={vehicles.find(v => v.isPrimary) || vehicles[0]}
-          durationHours={2}
+          selectedSlotNumber={selectedSlotNumber}
+          durationHours={durationHours}
           hourlyRate={location.hourlyRate}
         />
       </div>
 
-      {/* Stripe Test Mode Modal (Requirement 1) */}
       <StripeTestModal
-        isOpen={stripeModalOpen}
-        onClose={() => setStripeModalOpen(false)}
-        amount={pendingSessionData?.amountPaid || 0}
-        locationName={pendingSessionData?.locationName || location?.name}
-        vehiclePlate={pendingSessionData?.vehiclePlate}
-        onCompletePayment={handleStripePaymentComplete}
+        isOpen={stripeSimOpen}
+        onClose={() => setStripeSimOpen(false)}
+        amount={pendingPayload?.amountPaid || 0}
+        locationName={pendingPayload?.locationName || location?.name}
+        slotNumber={pendingPayload?.slotNumber || selectedSlotNumber}
+        durationHours={durationHours}
+        onCompletePayment={finalizeUpiResult}
       />
 
-      {/* Alternative Transparent Pay-at-Bay Modal */}
       <Modal
-        isOpen={gatewayModalOpen}
-        onClose={() => setGatewayModalOpen(false)}
-        title="Alternative Payment Option"
+        isOpen={stripeLinkModalOpen}
+        onClose={() => setStripeLinkModalOpen(false)}
+        title="Stripe test Payment Link"
       >
-        <div className="space-y-4 text-xs">
-          <div className="p-3.5 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-[#2563EB] shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <h5 className="font-bold text-[#163A70]">Pay on Arrival Option</h5>
-              <p className="text-[#64748B] leading-relaxed text-[11px]">
-                You can activate this parking session immediately and settle your charge on arrival at the bay.
-              </p>
-            </div>
-          </div>
-
-          <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-1">
-            <div className="flex justify-between">
-              <span className="text-[#64748B]">Hub:</span>
-              <strong className="text-[#163A70]">{pendingSessionData?.locationName}</strong>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-[#64748B]">Payable on arrival:</span>
-              <strong className="text-[#2563EB] font-bold">{formatCurrency(pendingSessionData?.amountPaid || 0)}</strong>
-            </div>
-          </div>
-
-          <div className="pt-2 flex justify-end gap-2 border-t border-[#E2E8F0]">
+        <div className="space-y-4 text-xs text-[#718096]">
+          <p className="font-bold text-[#1769D2]">Test mode, no money moves</p>
+          <p className="leading-relaxed">
+            A Stripe test-mode Payment Link was opened in a new tab. The link&apos;s own price applies. Returning from a link does not prove payment — confirming below will save your booking marked <strong className="text-[#172B46]">Unverified</strong>.
+          </p>
+          <a
+            href={rawStripeLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1769D2] hover:underline"
+          >
+            <span>Re-open test Payment Link</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+          <div className="flex gap-2 pt-2">
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               size="sm"
-              onClick={() => setGatewayModalOpen(false)}
+              className="flex-1"
+              onClick={() =>
+                finalizeUpiResult({
+                  status: 'CANCELLED',
+                  error: 'Stripe test Payment Link flow was cancelled. Slot was not booked.',
+                })
+              }
             >
               Cancel
             </Button>
@@ -277,9 +347,17 @@ export default function Checkout() {
               type="button"
               variant="primary"
               size="sm"
-              onClick={handleActivateAtBay}
+              className="flex-1"
+              onClick={() =>
+                finalizeUpiResult({
+                  status: 'COMPLETED',
+                  transactionId: 'UPI_LINK_' + Date.now().toString(36).toUpperCase(),
+                  paymentMethod: 'UPI (test)',
+                  verificationLabel: 'Unverified',
+                })
+              }
             >
-              Activate Session (Pay at Bay)
+              Save as Unverified
             </Button>
           </div>
         </div>

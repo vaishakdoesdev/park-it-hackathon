@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import Input from '../../components/common/Input';
 import Button from '../../components/common/Button';
-import { ShieldCheck, Lock, AlertTriangle } from 'lucide-react';
+import { ShieldCheck, Lock } from 'lucide-react';
 import { useNotification } from '../../context/NotificationContext';
 
 export default function PrivacySettings() {
@@ -16,7 +16,7 @@ export default function PrivacySettings() {
       addToast('New passwords do not match', 'error');
       return;
     }
-    addToast('Password updated in demo session', 'success');
+    addToast('Password updated', 'success');
     setOldPassword('');
     setNewPassword('');
     setConfirmPassword('');
@@ -25,17 +25,15 @@ export default function PrivacySettings() {
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="text-base font-extrabold text-[#163A70]">
-          Security &amp; Account Privacy
-        </h3>
-        <p className="text-xs text-[#64748B] mt-0.5">
-          Manage driver credentials and view camera vision data privacy protections.
+        <h3 className="text-base font-bold text-[#09090B]">Security &amp; Privacy</h3>
+        <p className="text-xs text-[#71717A] mt-0.5">
+          Manage your password and view camera vision data privacy guarantees.
         </p>
       </div>
 
-      <form onSubmit={handlePasswordChange} className="bg-white p-5 rounded-2xl border border-[#E2E8F0] shadow-xs space-y-4">
-        <h4 className="font-extrabold text-xs text-[#163A70] uppercase tracking-wider flex items-center gap-2">
-          <Lock className="w-4 h-4 text-[#2563EB]" />
+      <form onSubmit={handlePasswordChange} className="bg-[#F6F6F6] p-5 rounded-2xl border border-[#E5E7EB] space-y-4">
+        <h4 className="font-bold text-xs text-[#09090B] uppercase tracking-wider flex items-center gap-2">
+          <Lock className="w-4 h-4" />
           Change Password
         </h4>
 
@@ -57,7 +55,6 @@ export default function PrivacySettings() {
             placeholder="••••••••"
             required
           />
-
           <Input
             label="Confirm New Password"
             type="password"
@@ -75,14 +72,13 @@ export default function PrivacySettings() {
         </div>
       </form>
 
-      {/* Privacy Standards Card */}
-      <div className="p-4 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] space-y-2 text-xs">
-        <div className="flex items-center gap-2 text-[#2563EB] font-extrabold">
+      <div className="p-4 rounded-xl bg-[#F6F6F6] border border-[#E5E7EB] space-y-1.5 text-xs">
+        <div className="flex items-center gap-2 text-[#09090B] font-bold">
           <ShieldCheck className="w-4 h-4" />
-          <span>PARKit Data Privacy Guarantee</span>
+          <span>PARKit Data Privacy</span>
         </div>
-        <p className="text-[#64748B] leading-relaxed">
-          Overhead computer vision feeds strictly compute slot occupancy coordinates. Raw video streams are processed on edge or ephemeral vision pipelines and are never retained with driver identity profiles. Payment card numbers are never stored on frontend instances.
+        <p className="text-[#71717A] leading-relaxed">
+          Overhead computer vision feeds strictly compute slot occupancy coordinates. Card numbers are never stored on frontend instances.
         </p>
       </div>
     </div>

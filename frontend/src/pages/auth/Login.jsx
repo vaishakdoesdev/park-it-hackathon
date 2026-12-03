@@ -11,7 +11,7 @@ import { LOGO_PATH } from '../../utils/constants';
 export default function Login() {
   const { login, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
+  const routerLocation = useLocation();
   const googleBtnRef = useRef(null);
 
   const [email, setEmail] = useState('');
@@ -25,14 +25,15 @@ export default function Login() {
 
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
-  // Clean up any deprecated legacy OAuth URL fragments (#access_token=...)
   useEffect(() => {
+    if (routerLocation.state?.from?.pathname) {
+      sessionStorage.setItem('parkit_post_auth_redirect', routerLocation.state.from.pathname);
+    }
     if (window.location.hash && window.location.hash.includes('access_token')) {
       window.history.replaceState(null, '', window.location.pathname);
     }
-  }, []);
+  }, [routerLocation.state]);
 
-  // Initialize modern Google Identity Services (GIS) Credential (ID Token) Flow
   useEffect(() => {
     if (!googleClientId) return;
 
@@ -78,7 +79,6 @@ export default function Login() {
     }
   }, [googleClientId]);
 
-  // Handle GIS Credential Response (ID Token Verification with FastAPI Backend)
   const handleGoogleCredentialResponse = async (response) => {
     if (!response?.credential) {
       setError('No Google authentication credential received. Please try again.');
@@ -89,21 +89,22 @@ export default function Login() {
     setError('');
 
     try {
-      // Send the signed ID Token to FastAPI backend for cryptographic verification
       const result = await authService.verifyGoogleCredential(response.credential);
       const { user: backendUser, token, is_new_user: isNewUser } = result.data;
-
-      // Save authenticated user in existing AuthContext
       loginWithGoogle(backendUser, token);
 
-      // Routing: New users (or incomplete onboarding) -> onboarding flow; Existing users -> dashboard
       if (isNewUser || !backendUser.onboardingComplete) {
         navigate('/location-permission', { replace: true });
       } else {
-        navigate('/home', { replace: true });
+        const redirectTarget = sessionStorage.getItem('parkit_post_auth_redirect');
+        if (redirectTarget) {
+          sessionStorage.removeItem('parkit_post_auth_redirect');
+          navigate(redirectTarget, { replace: true });
+        } else {
+          navigate('/home', { replace: true });
+        }
       }
     } catch (err) {
-      // Display genuine backend verification error without simulation or bypass
       setError(err.message || 'Google authentication failed during backend verification.');
     } finally {
       setLoading(false);
@@ -134,7 +135,6 @@ export default function Login() {
 
     try {
       await login(email, password);
-      // After login, proceed to location permission before opening dashboard
       navigate('/location-permission', { replace: true });
     } catch (err) {
       setError('Failed to authenticate. Please check your credentials.');
@@ -144,31 +144,29 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#172554] flex flex-col justify-center items-center p-4 sm:p-6 transition-colors">
+    <div className="min-h-screen bg-[#F6F6F6] text-[#09090B] flex flex-col justify-center items-center p-4 sm:p-6 transition-colors">
       <div className="max-w-md w-full space-y-6">
-        {/* PARKit Logo Container */}
-        <div className="text-center space-y-2">
-          <div className="w-24 h-24 mx-auto flex items-center justify-center p-2 rounded-2xl bg-white border border-[#CBD5E1] shadow-xs overflow-hidden">
+        <div className="text-center space-y-2.5">
+          <div className="w-20 h-20 mx-auto flex items-center justify-center p-2 rounded-2xl bg-white border border-[#E5E7EB] shadow-xs overflow-hidden">
             <img
               src={LOGO_PATH}
               alt="PARKit Official Logo"
               className="w-full h-full object-contain"
             />
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#163A70]">
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#09090B]">
             Find it. Park it. Move on.
           </h1>
-          <p className="text-xs sm:text-sm text-[#64748B] font-medium">
-            Sign in to discover and park in nearby registered spaces
+          <p className="text-xs sm:text-sm text-[#71717A]">
+            Sign in to discover nearby overhead-camera parking
           </p>
         </div>
 
-        {/* Login Card */}
-        <div className="bg-white p-6 sm:p-8 rounded-2xl border border-[#CBD5E1] shadow-sm space-y-5">
+        <div className="bg-white p-6 sm:p-8 rounded-2xl border border-[#E5E7EB] shadow-sm space-y-5">
           {error && (
-            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium flex items-start gap-2.5">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
-              <div className="space-y-1">
+            <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
+              <div>
                 <span className="font-bold block">Authentication Notice</span>
                 <span className="leading-relaxed block">{error}</span>
               </div>
@@ -180,7 +178,7 @@ export default function Login() {
               label="Email Address"
               name="email"
               type="email"
-              placeholder="e.g. driver@example.com"
+              placeholder="driver@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               icon={Mail}
@@ -188,11 +186,11 @@ export default function Login() {
             />
 
             <div>
-              <label className="block text-xs font-semibold text-[#163A70] mb-1">
+              <label className="block text-xs font-semibold text-[#09090B] mb-1.5">
                 Password
               </label>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#64748B]">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#71717A]">
                   <Lock className="w-4 h-4" />
                 </div>
                 <input
@@ -202,12 +200,12 @@ export default function Login() {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                   required
-                  className="w-full pl-10 pr-10 py-2.5 rounded-xl text-sm bg-white border border-[#CBD5E1] text-[#172554] placeholder-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
+                  className="w-full pl-10 pr-10 py-2.5 rounded-xl text-sm bg-[#F3F4F6] focus:bg-white border border-transparent focus:border-black text-[#09090B] placeholder-[#71717A] focus:outline-none focus:ring-2 focus:ring-black/10"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#64748B] hover:text-[#163A70] cursor-pointer"
+                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#71717A] hover:text-[#09090B] cursor-pointer"
                   title={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -215,48 +213,36 @@ export default function Login() {
               </div>
             </div>
 
-            {/* Remember me & Forgot Password */}
             <div className="flex items-center justify-between text-xs">
-              <label className="flex items-center gap-2 cursor-pointer text-[#64748B]">
+              <label className="flex items-center gap-2 cursor-pointer text-[#52525B]">
                 <input
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="rounded border-[#CBD5E1] text-[#2563EB] focus:ring-[#2563EB]"
+                  className="rounded border-[#D4D4D8] accent-black"
                 />
                 <span>Remember me</span>
               </label>
 
-              <Link
-                to="/forgot-password"
-                className="text-[#2563EB] hover:underline font-semibold"
-              >
+              <Link to="/forgot-password" className="text-[#09090B] hover:underline font-semibold">
                 Forgot password?
               </Link>
             </div>
 
-            <Button
-              type="submit"
-              variant="primary"
-              size="lg"
-              loading={loading}
-              className="w-full font-bold shadow-md shadow-blue-500/20"
-            >
-              Sign In
+            <Button type="submit" variant="primary" size="lg" loading={loading} className="w-full">
+              Continue
             </Button>
           </form>
 
-          {/* Divider */}
           <div className="relative my-4">
             <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-[#E2E8F0]"></div>
+              <div className="w-full border-t border-[#E5E7EB]" />
             </div>
             <div className="relative flex justify-center text-xs">
-              <span className="px-3 bg-white text-[#64748B] font-medium">Or</span>
+              <span className="px-3 bg-white text-[#71717A] font-medium">or</span>
             </div>
           </div>
 
-          {/* Google Identity Services (GIS) Button Container */}
           <div className="w-full flex flex-col items-center justify-center">
             {googleClientId ? (
               <div className="w-full flex justify-center min-h-[44px]">
@@ -264,12 +250,11 @@ export default function Login() {
               </div>
             ) : null}
 
-            {/* Fallback button when GIS is loading or not yet rendered */}
             {(!gisLoaded || !googleClientId) && (
               <button
                 type="button"
                 onClick={handleManualGoogleClick}
-                className="w-full flex items-center justify-center gap-3 py-2.5 px-4 rounded-xl text-xs font-bold text-[#163A70] bg-[#F8FAFC] hover:bg-[#EFF6FF] border border-[#CBD5E1] transition-colors cursor-pointer"
+                className="w-full flex items-center justify-center gap-3 py-2.5 px-4 rounded-xl text-xs font-semibold text-[#09090B] bg-[#F3F4F6] hover:bg-zinc-200 transition-colors cursor-pointer"
               >
                 <svg className="w-4 h-4" viewBox="0 0 24 24">
                   <path
@@ -295,34 +280,24 @@ export default function Login() {
           </div>
         </div>
 
-        {/* Create Account Option */}
-        <p className="text-center text-xs text-[#64748B]">
-          Don't have an account?{' '}
-          <Link to="/register" className="text-[#2563EB] font-bold hover:underline">
+        <p className="text-center text-xs text-[#71717A]">
+          Don&apos;t have an account?{' '}
+          <Link to="/register" className="text-[#09090B] font-bold hover:underline">
             Create Account
           </Link>
         </p>
       </div>
 
-      {/* Google OAuth Modal */}
-      <Modal
-        isOpen={showGoogleNotice}
-        onClose={() => setShowGoogleNotice(false)}
-        title="Google Authentication"
-      >
+      <Modal isOpen={showGoogleNotice} onClose={() => setShowGoogleNotice(false)} title="Google Authentication">
         <div className="space-y-4 text-xs">
-          <p className="text-[#64748B] leading-relaxed">
-            Google OAuth requires a genuine client identifier. To enable direct Google Sign-In, configure <code className="bg-slate-100 px-1 py-0.5 rounded text-[#2563EB]">VITE_GOOGLE_CLIENT_ID</code> in your environment variables.
+          <p className="text-[#52525B] leading-relaxed">
+            Google OAuth requires a genuine client identifier. Configure <code className="bg-[#F3F4F6] px-1.5 py-0.5 rounded text-[#09090B]">VITE_GOOGLE_CLIENT_ID</code> in your environment variables to enable Google Sign-In.
           </p>
-          <p className="text-[#64748B] leading-relaxed">
-            In this prototype, please sign in using your email address and password above.
+          <p className="text-[#71717A] leading-relaxed">
+            You can sign in directly using email and password above.
           </p>
           <div className="pt-2 flex justify-end">
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => setShowGoogleNotice(false)}
-            >
+            <Button variant="primary" size="sm" onClick={() => setShowGoogleNotice(false)}>
               Got it
             </Button>
           </div>

@@ -10,7 +10,6 @@ export default function DriverProfileOnboarding() {
   const { user, updateProfile } = useAuth();
   const navigate = useNavigate();
 
-  // If user already had a real name entered, use it; avoid default email numbers like "766"
   const initialName = user?.name && !/^\d+$/.test(user.name) && user.name !== 'Driver' ? user.name : '';
   const initialPhone = user?.phone && user.phone !== '+91 98000 00000' ? user.phone : '';
 
@@ -22,11 +21,11 @@ export default function DriverProfileOnboarding() {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!name.trim()) {
-      setError('Please enter your full name as shown on your driving license.');
+      setError('Please enter your full name.');
       return;
     }
     if (!phone.trim()) {
-      setError('Please enter a valid mobile number for parking SMS updates.');
+      setError('Please enter a valid mobile number.');
       return;
     }
 
@@ -37,9 +36,15 @@ export default function DriverProfileOnboarding() {
       updateProfile({
         name: name.trim(),
         phone: phone.trim(),
+        onboardingComplete: true,
       });
-      // Proceed to the vehicle setup onboarding step
-      navigate('/onboarding/vehicle', { replace: true });
+      const redirectTarget = sessionStorage.getItem('parkit_post_auth_redirect');
+      if (redirectTarget) {
+        sessionStorage.removeItem('parkit_post_auth_redirect');
+        navigate(redirectTarget, { replace: true });
+      } else {
+        navigate('/home', { replace: true });
+      }
     } catch (err) {
       setError('Failed to update driver profile. Please try again.');
     } finally {
@@ -48,35 +53,29 @@ export default function DriverProfileOnboarding() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#172554] flex flex-col justify-center items-center p-4 sm:p-6 transition-colors">
+    <div className="min-h-screen bg-[#F6F6F6] text-[#09090B] flex flex-col justify-center items-center p-4 sm:p-6 transition-colors">
       <div className="max-w-md w-full space-y-6">
-        {/* PARKit Logo Container */}
         <div className="text-center space-y-2">
-          <div className="w-20 h-20 mx-auto flex items-center justify-center p-2 rounded-2xl bg-white border border-[#CBD5E1] shadow-xs overflow-hidden">
-            <img
-              src={LOGO_PATH}
-              alt="PARKit Official Logo"
-              className="w-full h-full object-contain"
-            />
+          <div className="w-16 h-16 mx-auto flex items-center justify-center p-2 rounded-2xl bg-white border border-[#E5E7EB] shadow-xs overflow-hidden">
+            <img src={LOGO_PATH} alt="PRAKit Official Logo" className="w-full h-full object-contain" />
           </div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EFF6FF] text-[#2563EB] text-xs font-bold border border-[#BFDBFE]">
-            <span>Step 2 of 3: Driver Details</span>
-          </div>
+          <span className="inline-block px-3 py-1 rounded-full bg-white text-[#09090B] border border-[#E5E7EB] text-xs font-semibold">
+            Step 2 of 2 · Driver Details
+          </span>
         </div>
 
-        {/* Profile Card */}
-        <div className="bg-white p-6 sm:p-8 rounded-2xl border border-[#CBD5E1] shadow-sm space-y-5">
+        <div className="bg-white p-6 sm:p-8 rounded-2xl border border-[#E5E7EB] shadow-sm space-y-5">
           <div className="text-center space-y-1">
-            <h2 className="text-xl sm:text-2xl font-extrabold text-[#163A70]">
+            <h2 className="text-xl sm:text-2xl font-extrabold text-[#09090B]">
               Tell us your name
             </h2>
-            <p className="text-xs text-[#64748B]">
-              Enter your real name and mobile number. This will be printed on your digital gate passes and parking receipts.
+            <p className="text-xs text-[#71717A]">
+              Used on your parking bookings and INR receipts.
             </p>
           </div>
 
           {error && (
-            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
               {error}
             </div>
           )}
@@ -100,7 +99,7 @@ export default function DriverProfileOnboarding() {
               label="Mobile Number"
               name="phone"
               type="tel"
-              placeholder="e.g. +91 98450 12345"
+              placeholder="+91 98450 12345"
               value={phone}
               onChange={(e) => {
                 setPhone(e.target.value);
@@ -110,12 +109,12 @@ export default function DriverProfileOnboarding() {
               required
             />
 
-            <div className="space-y-1">
-              <label className="block text-xs font-semibold text-[#163A70]">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-[#09090B]">
                 Registered Email
               </label>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#64748B]">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#71717A]">
                   <Mail className="w-4 h-4" />
                 </div>
                 <input
@@ -123,32 +122,25 @@ export default function DriverProfileOnboarding() {
                   value={user?.email || 'driver@parkit.in'}
                   readOnly
                   disabled
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl text-xs bg-[#F1F5F9] border border-[#CBD5E1] text-[#64748B] cursor-not-allowed"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl text-xs bg-[#F3F4F6] border border-[#E5E7EB] text-[#71717A] cursor-not-allowed"
                 />
               </div>
             </div>
 
             <div className="pt-2">
-              <Button
-                type="submit"
-                variant="primary"
-                fullWidth
-                disabled={loading}
-                className="flex items-center justify-center gap-2 py-3 text-sm shadow-sm"
-              >
-                <span>Continue to Vehicle Setup</span>
+              <Button type="submit" variant="primary" size="lg" fullWidth disabled={loading}>
+                <span>Continue to Parking</span>
                 <ArrowRight className="w-4 h-4" />
               </Button>
             </div>
           </form>
 
-          <div className="pt-3 border-t border-[#F1F5F9] flex items-center justify-center gap-1.5 text-[11px] text-[#64748B]">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Your driver identity is securely verified for automated bay entry.</span>
+          <div className="pt-3 border-t border-[#E5E7EB] flex items-center justify-center gap-1.5 text-[11px] text-[#71717A]">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#16A34A]" />
+            <span>Profile saved securely.</span>
           </div>
         </div>
       </div>
     </div>
   );
 }
-

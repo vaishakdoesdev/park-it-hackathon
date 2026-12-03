@@ -1,13 +1,13 @@
-import { Camera, AlertTriangle } from 'lucide-react';
+import { Camera, AlertTriangle, RefreshCw } from 'lucide-react';
 import { CAMERA_STATUS } from '../../utils/constants';
 import { formatRelativeTime, isDataStale } from '../../utils/dateHelpers';
 
-export default function CameraStatus({ camera }) {
+export default function CameraStatus({ camera, onRecalibrate }) {
   if (!camera) {
     return (
-      <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-center gap-2">
-        <AlertTriangle className="w-4 h-4 shrink-0" />
-        <span>No camera detection feed registered for this bay.</span>
+      <div className="p-3.5 rounded-xl bg-yellow-50 border border-yellow-300 text-xs text-yellow-900 flex items-center gap-2">
+        <AlertTriangle className="w-4 h-4 shrink-0 text-yellow-600" />
+        <span>No camera detection feed registered for this hub.</span>
       </div>
     );
   }
@@ -16,52 +16,61 @@ export default function CameraStatus({ camera }) {
   const stale = isDataStale(camera.lastDetection);
 
   return (
-    <div className={`p-4 rounded-xl border text-xs transition-colors ${
-      stale
-        ? 'bg-amber-50 border-amber-300 text-amber-900'
-        : isConnected
-        ? 'bg-white border-[#E2E8F0] text-[#172554]'
-        : 'bg-rose-50 border-rose-300 text-rose-900'
-    }`}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {/* Status Indicator */}
-        <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-xl bg-[#EFF6FF] text-[#2563EB] border border-[#BFDBFE]">
+    <div
+      className={`p-4 rounded-xl border text-xs transition-colors ${
+        stale
+          ? 'bg-yellow-50/80 border-yellow-300 text-yellow-950'
+          : isConnected
+          ? 'bg-[#F6F6F6] border-[#E5E7EB] text-[#09090B]'
+          : 'bg-red-50 border-red-200 text-red-900'
+      }`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 rounded-xl bg-white text-[#09090B] border border-[#E5E7EB]">
             <Camera className="w-4 h-4" />
           </div>
 
           <div>
-            <div className="flex items-center gap-2">
-              <span className="font-extrabold text-[#163A70]">
-                Overhead Camera: {camera.id || 'CV-Sensor #1'}
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-bold text-[#09090B]">
+                Overhead Camera · {camera.id || 'CV-Sensor'}
               </span>
-              <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${
-                isConnected
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                  : 'bg-rose-50 text-rose-700 border-rose-200'
-              }`}>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
+                  isConnected
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-red-50 text-red-700 border-red-200'
+                }`}
+              >
                 {camera.status}
               </span>
             </div>
 
-            <p className="text-[11px] text-[#64748B] mt-0.5">
-              Last detection: <strong className="text-[#172554]">{formatRelativeTime(camera.lastDetection)}</strong>
-              {camera.confidenceScore && ` • Vision confidence: ${(camera.confidenceScore * 100).toFixed(0)}%`}
+            <p className="text-[11px] text-[#71717A] mt-0.5 tabular-nums">
+              Last detection: <strong className="text-[#09090B]">{formatRelativeTime(camera.lastDetection)}</strong>
+              {camera.confidenceScore && ` · Vision confidence ${(camera.confidenceScore * 100).toFixed(0)}%`}
             </p>
           </div>
         </div>
 
-        <span className="text-[10px] text-[#2563EB] bg-[#EFF6FF] px-2 py-1 rounded-lg border border-[#BFDBFE] font-bold">
-          Mysore CV Pipeline
-        </span>
+        {onRecalibrate && (
+          <button
+            type="button"
+            onClick={onRecalibrate}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-white border border-[#E5E7EB] hover:border-black text-[#09090B] transition-colors cursor-pointer"
+          >
+            <RefreshCw className="w-3 h-3" />
+            <span>Refresh Feed</span>
+          </button>
+        )}
       </div>
 
-      {/* Freshness Warning Banner */}
       {stale && (
-        <div className="mt-2.5 pt-2 border-t border-amber-200 flex items-center gap-2 text-[11px] text-amber-800 font-semibold">
-          <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-600" />
+        <div className="mt-2.5 pt-2.5 border-t border-yellow-200 flex items-center gap-2 text-[11px] text-yellow-900 font-medium">
+          <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-yellow-600" />
           <span>
-            <strong>Warning: Detection data is stale (&gt;90s).</strong> Camera stream may have latency. Please verify bay availability visually upon arrival.
+            <strong>Detection data is stale (&gt;90s).</strong> Please verify bay availability visually on arrival.
           </span>
         </div>
       )}

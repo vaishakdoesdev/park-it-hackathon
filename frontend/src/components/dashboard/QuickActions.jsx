@@ -1,10 +1,10 @@
 import { Link } from 'react-router-dom';
-import { Compass, Car, Clock, CreditCard, Settings } from 'lucide-react';
+import { Compass, QrCode, Clock, CreditCard, Settings } from 'lucide-react';
 
 export default function QuickActions() {
   const actions = [
     { to: '/explore', label: 'Explore Parking', icon: Compass, color: 'text-[#2563EB] bg-[#EFF6FF] border-[#BFDBFE]' },
-    { to: '/vehicles', label: 'My Vehicles', icon: Car, color: 'text-indigo-600 bg-indigo-50 border-indigo-200' },
+    { to: '/scan', label: 'Scan Location QR', icon: QrCode, color: 'text-indigo-600 bg-indigo-50 border-indigo-200' },
     { to: '/parking-history', label: 'Parking History', icon: Clock, color: 'text-amber-600 bg-amber-50 border-amber-200' },
     { to: '/payments', label: 'Payments', icon: CreditCard, color: 'text-emerald-600 bg-emerald-50 border-emerald-200' },
     { to: '/settings', label: 'Settings', icon: Settings, color: 'text-slate-600 bg-slate-100 border-slate-200' },

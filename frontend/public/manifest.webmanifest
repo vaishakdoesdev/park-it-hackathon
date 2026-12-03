@@ -1,12 +1,13 @@
 {
-  "name": "PARKit – Smart Parking",
-  "short_name": "PARKit",
-  "description": "AI-powered smart parking platform. Find it. Park it. Move on.",
+  "name": "PRAKit",
+  "short_name": "PRAKit",
+  "description": "Smart parking progressive web app. Find it. Park it. Move on.",
   "id": "com.parkit.smartparking",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#10232B",
-  "theme_color": "#10232B",
+  "background_color": "#FFFFFF",
+  "theme_color": "#1769D2",
   "orientation": "portrait-primary",
   "icons": [
     {
@@ -29,4 +30,3 @@
     }
   ]
 }
-

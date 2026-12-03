@@ -28,7 +28,7 @@ export default function StatisticsCards({
     {
       title: 'OCCUPIED Spaces',
       value: occupiedCount,
-      subtext: 'Currently filled by vehicles',
+      subtext: 'Currently occupied bays',
       icon: XCircle,
       color: 'text-[#DC2626]',
       bg: 'bg-rose-50',

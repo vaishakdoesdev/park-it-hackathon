@@ -1,44 +1,52 @@
 import { useState, useEffect } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import MysoreLeafletMap from '../../components/parking/MysoreLeafletMap';
-import ParkingCard from '../../components/parking/ParkingCard';
 import Loader from '../../components/common/Loader';
 import Button from '../../components/common/Button';
-import DemoDataBar from '../../components/common/DemoDataBar';
 import { locationService } from '../../services/locationService';
 import { useAuth } from '../../context/AuthContext';
-import { Map, List, MapPin, RefreshCw, Search, Sparkles, RotateCcw, Compass, ArrowRight } from 'lucide-react';
-import { MYSORE_LOCALITIES } from '../../utils/locationData';
+import { usePwa } from '../../context/PwaContext';
+import { Star, WifiOff, Ticket, History, MapPin } from 'lucide-react';
+import { MYSORE_LOCALITIES, getEstimatedTravelTime, getAvailabilityBadge } from '../../utils/locationData';
+import { formatCurrency } from '../../utils/formatters';
+import { SLOT_STATUS } from '../../utils/constants';
 
 export default function Explore() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const initialQuery = searchParams.get('q') || '';
   const navigate = useNavigate();
-  const { currentLocation, isSampleMode, loadSampleProfile, resetSampleMode } = useAuth();
+  const { currentLocation, updateLocation, isSampleMode } = useAuth();
+  const { isOnline } = usePwa();
 
   const [locations, setLocations] = useState([]);
   const [selectedLocation, setSelectedLocation] = useState(null);
-  const [selectedLocality, setSelectedLocality] = useState('all');
-  const [searchFilter, setSearchFilter] = useState(initialQuery);
-  const [viewMode, setViewMode] = useState('list'); // 'list' | 'map'
   const [loading, setLoading] = useState(true);
 
-  // Sync search filter when query param changes
-  useEffect(() => {
-    const q = searchParams.get('q');
-    if (q !== null && q !== undefined) {
-      setSearchFilter(q);
-    }
-  }, [searchParams]);
+  const chosenLocalityObj =
+    MYSORE_LOCALITIES.find(
+      (l) => l.name.toLowerCase() === (currentLocation?.locality || 'Vijayanagar').toLowerCase()
+    ) || MYSORE_LOCALITIES[0];
+
+  const startCoordinates =
+    currentLocation?.coordinates?.lat && currentLocation?.coordinates?.lng
+      ? currentLocation.coordinates
+      : chosenLocalityObj.coordinates;
 
   const fetchLocations = async () => {
+    if (!isOnline) {
+      setLocations([]);
+      setSelectedLocation(null);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
-      const res = await locationService.getLocations();
-      const list = res.data || [];
+      const res = await locationService.getNearbyLocations(
+        startCoordinates.lat,
+        startCoordinates.lng
+      );
+      const list = res?.data || [];
       setLocations(list);
       if (list.length > 0) {
-        setSelectedLocation(list[0]);
+        setSelectedLocation((prev) => list.find((l) => l.id === prev?.id) || list[0]);
       }
     } finally {
       setLoading(false);
@@ -47,242 +55,143 @@ export default function Explore() {
 
   useEffect(() => {
     fetchLocations();
-  }, [isSampleMode]);
+  }, [isSampleMode, isOnline, currentLocation?.locality]);
 
-  // Handle destination search
-  const filteredLocations = locations.filter((loc) => {
-    const q = searchFilter.toLowerCase().trim();
-
-    // Check if search query matches name, locality, address or district
-    const matchesSearch =
-      !q ||
-      (loc.name && loc.name.toLowerCase().includes(q)) ||
-      (loc.locality && loc.locality.toLowerCase().includes(q)) ||
-      (loc.address && loc.address.toLowerCase().includes(q)) ||
-      (loc.district && loc.district.toLowerCase().includes(q));
-
-    // When a specific search filter is typed, prioritize search over the dropdown filter
-    const matchesLocality =
-      q.length > 0 ||
-      selectedLocality === 'all' ||
-      loc.locality?.toLowerCase() === selectedLocality.toLowerCase();
-
-    return matchesLocality && matchesSearch;
-  });
-
-  const handleQuickLocalitySearch = (locName) => {
-    setSearchFilter(locName);
-    setSelectedLocality('all');
-    setSearchParams({ q: locName });
-  };
-
-  const handleLoadDemo = () => {
-    loadSampleProfile('usr_anusha_01');
-  };
-
-  return (
-    <div className="space-y-5 animate-fade-in">
-      {/* Visible Demo Data Controls with 5 selectable profiles */}
-      <DemoDataBar />
-
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-[#EFF6FF] text-[#2563EB] border border-[#BFDBFE]">
-              {currentLocation?.district || 'Mysore (Mysuru)'}
-            </span>
-          </div>
-          <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#163A70] mt-1">
-            Explore Registered Parking Hubs
-          </h2>
+  if (!isOnline) {
+    return (
+      <div className="p-8 text-center bg-white rounded-3xl border border-[#D6E6FF] shadow-xs space-y-4 max-w-lg mx-auto mt-4">
+        <div className="w-12 h-12 rounded-2xl bg-[#EAF3FF] text-[#1769D2] mx-auto flex items-center justify-center">
+          <WifiOff className="w-6 h-6" />
         </div>
-
-        {/* View Switcher */}
-        <div className="flex items-center gap-2 self-stretch sm:self-auto">
-          <button
-            type="button"
-            onClick={fetchLocations}
-            className="p-2 rounded-xl bg-white border border-[#CBD5E1] text-[#64748B] hover:text-[#2563EB] transition-colors cursor-pointer"
-            title="Refresh availability"
-          >
-            <RefreshCw className="w-4 h-4" />
-          </button>
-
-          <div className="flex items-center p-1 rounded-xl bg-white border border-[#CBD5E1]">
-            <button
-              type="button"
-              onClick={() => setViewMode('list')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                viewMode === 'list'
-                  ? 'bg-[#2563EB] text-white shadow-xs'
-                  : 'text-[#64748B] hover:text-[#172554]'
-              }`}
-            >
-              <List className="w-3.5 h-3.5" />
-              <span>List</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('map')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                viewMode === 'map'
-                  ? 'bg-[#2563EB] text-white shadow-xs'
-                  : 'text-[#64748B] hover:text-[#172554]'
-              }`}
-            >
-              <Map className="w-3.5 h-3.5" />
-              <span>Map</span>
-            </button>
-          </div>
+        <h4 className="font-bold text-base text-[#172B46]">Live map is unavailable offline</h4>
+        <p className="text-xs text-[#526580] leading-relaxed">
+          Connect to the internet to view live parking pins and routes. Saved bookings remain viewable offline.
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <Link to="/sessions">
+            <Button type="button" variant="primary" size="sm" icon={Ticket}>
+              Saved Bookings
+            </Button>
+          </Link>
+          <Link to="/parking-history">
+            <Button type="button" variant="secondary" size="sm" icon={History}>
+              Bookings History
+            </Button>
+          </Link>
         </div>
       </div>
+    );
+  }
 
-      {/* Filter and Search Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B]" />
-          <input
-            type="text"
-            value={searchFilter}
-            onChange={(e) => {
-              setSearchFilter(e.target.value);
-              setSearchParams(e.target.value ? { q: e.target.value } : {});
-            }}
-            placeholder="Search destination or locality (e.g. Vijayanagar, Kuvempunagar, Gokulam)..."
-            className="w-full pl-10 pr-4 py-2.5 rounded-xl text-xs bg-white border border-[#CBD5E1] text-[#172554] placeholder-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
-          />
-          {searchFilter && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchFilter('');
-                setSearchParams({});
-              }}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-[#64748B] hover:text-[#163A70] cursor-pointer"
-            >
-              Clear
-            </button>
-          )}
+  const emptyCount =
+    selectedLocation?.slots?.filter((s) => s.status === SLOT_STATUS.EMPTY).length ?? 0;
+  const totalCount = selectedLocation?.slots?.length ?? 0;
+  const badge = getAvailabilityBadge(emptyCount, totalCount);
+  const travelTime = getEstimatedTravelTime(selectedLocation?.approxDistanceKm);
+
+  return (
+    <div className="-mx-4 sm:-mx-6 lg:-mx-8 -mt-4 sm:-mt-6 flex-1 flex flex-col">
+      {/* Top Area Bar */}
+      <div className="bg-white border-b border-[#D6E6FF] px-4 py-2.5 flex items-center justify-between gap-2 text-xs">
+        <div className="flex items-center gap-1.5 font-bold text-[#172B46]">
+          <MapPin className="w-4 h-4 text-[#1769D2]" />
+          <span>Interactive Parking Map</span>
         </div>
-
         <select
-          value={selectedLocality}
+          aria-label="Filter starting area"
+          value={currentLocation?.locality || 'Vijayanagar'}
           onChange={(e) => {
-            setSelectedLocality(e.target.value);
-            if (e.target.value !== 'all') {
-              setSearchFilter('');
-              setSearchParams({});
-            }
+            const found = MYSORE_LOCALITIES.find((l) => l.name === e.target.value);
+            if (!found) return;
+            updateLocation({
+              ...currentLocation,
+              locality: found.name,
+              coordinates: found.coordinates,
+              isDetected: false,
+            });
           }}
-          className="px-3.5 py-2.5 rounded-xl text-xs font-bold bg-white border border-[#CBD5E1] text-[#172554] cursor-pointer focus:outline-none focus:border-[#2563EB]"
+          className="px-3 py-1.5 rounded-full text-xs font-bold bg-[#EAF3FF] border border-[#D6E6FF] text-[#172B46] cursor-pointer"
         >
-          <option value="all">All Mysore Localities</option>
           {MYSORE_LOCALITIES.map((loc) => (
             <option key={loc.name} value={loc.name}>
-              {loc.name}
+              {loc.name}, Mysuru
             </option>
           ))}
         </select>
       </div>
 
-      {/* Quick Search Chips */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
-        <span className="text-[11px] text-[#64748B] font-semibold flex items-center gap-1 shrink-0">
-          <Compass className="w-3.5 h-3.5 text-[#2563EB]" />
-          Quick areas:
-        </span>
-        {['Vijayanagar', 'Kuvempunagar', 'Gokulam', 'Jayalakshmipuram', 'Hebbal', 'Saraswathipuram'].map((locality) => (
-          <button
-            key={locality}
-            type="button"
-            onClick={() => handleQuickLocalitySearch(locality)}
-            className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer shrink-0 ${
-              searchFilter.toLowerCase().includes(locality.toLowerCase())
-                ? 'bg-[#2563EB] text-white font-bold'
-                : 'bg-white hover:bg-[#EFF6FF] text-[#163A70] border border-[#CBD5E1]'
-            }`}
-          >
-            {locality}
-          </button>
-        ))}
-      </div>
-
-      {loading ? (
-        <Loader text="Loading registered parking hubs..." />
-      ) : filteredLocations.length === 0 ? (
-        <div className="p-8 text-center bg-white rounded-2xl border border-[#CBD5E1] shadow-xs space-y-4">
-          <div className="w-12 h-12 rounded-full bg-[#EFF6FF] text-[#2563EB] mx-auto flex items-center justify-center">
-            <MapPin className="w-6 h-6" />
+      {/* Full Map Area + Bottom Selected Card */}
+      <div className="relative flex-1 min-h-[520px] bg-[#EAF3FF] z-0">
+        {loading ? (
+          <div className="p-8">
+            <Loader text="Loading map pins..." />
           </div>
+        ) : (
+          <MysoreLeafletMap
+            locations={locations}
+            userCoordinates={startCoordinates}
+            selectedLocation={selectedLocation}
+            onSelectLocation={setSelectedLocation}
+            height="100%"
+            rounded={false}
+            markerMode="price"
+          />
+        )}
 
-          <div className="max-w-md mx-auto space-y-2">
-            <h4 className="font-extrabold text-base text-[#163A70]">
-              {searchFilter
-                ? `No registered parking spaces found matching "${searchFilter}"`
-                : 'No registered parking spaces found in this area'}
-            </h4>
-            <p className="text-xs text-[#64748B] leading-relaxed">
-              PARKit currently operates overhead computer-vision parking bays in Mysuru across:
-            </p>
+        {/* Bottom Selected Parking Card */}
+        {selectedLocation && (
+          <div className="absolute inset-x-3 bottom-3 sm:left-auto sm:right-4 sm:w-[380px] z-20">
+            <div className="bg-white rounded-3xl border border-[#D6E6FF] shadow-xl p-4 space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap mb-1">
+                    <span
+                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${badge.bgClass}`}
+                    >
+                      <span className={`w-1.5 h-1.5 rounded-full ${badge.pillDotClass}`} />
+                      <span>{badge.label}</span>
+                    </span>
+                    {selectedLocation.rating && (
+                      <span className="inline-flex items-center gap-0.5 text-xs font-bold text-[#172B46]">
+                        <Star className="w-3.5 h-3.5 fill-[#1769D2] text-[#1769D2]" />
+                        {selectedLocation.rating}
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="text-base font-extrabold text-[#172B46] truncate">
+                    {selectedLocation.name}
+                  </h3>
+                  <p className="text-xs text-[#526580] mt-0.5">
+                    {selectedLocation.approxDistanceKm !== null &&
+                    selectedLocation.approxDistanceKm !== undefined
+                      ? `~${selectedLocation.approxDistanceKm} km (approx.)`
+                      : ''}
+                    {travelTime ? ` · ${travelTime}` : ''}
+                    {' · '}
+                    <strong className="text-[#172B46]">{emptyCount} free places</strong>
+                  </p>
+                </div>
 
-            {/* Clickable Locality Suggestions */}
-            <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
-              {['Vijayanagar', 'Kuvempunagar', 'Jayalakshmipuram', 'Gokulam', 'Hebbal', 'Saraswathipuram', 'Bannimantap'].map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  onClick={() => handleQuickLocalitySearch(item)}
-                  className="px-2.5 py-1 rounded-md text-[11px] font-bold bg-[#EFF6FF] text-[#2563EB] border border-[#BFDBFE] hover:bg-[#DBEAFE] cursor-pointer"
-                >
-                  {item}
-                </button>
-              ))}
-            </div>
-
-            {!isSampleMode && (
-              <div className="pt-3">
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  onClick={handleLoadDemo}
-                  className="inline-flex items-center gap-2"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>Load Demo Mysore Parking Data</span>
-                </Button>
+                <div className="text-right shrink-0 tabular-nums">
+                  <span className="text-lg font-extrabold text-[#1769D2] block leading-none">
+                    {formatCurrency(selectedLocation.hourlyRate)}
+                  </span>
+                  <span className="text-[10px] text-[#526580]">/hr</span>
+                </div>
               </div>
-            )}
+
+              <button
+                type="button"
+                disabled={emptyCount === 0}
+                onClick={() => navigate(`/parking/${selectedLocation.id}`)}
+                className="w-full py-3 px-5 rounded-full bg-[#1769D2] hover:bg-[#1456A0] disabled:bg-slate-200 disabled:text-slate-500 text-white font-bold text-sm transition-colors cursor-pointer shadow-sm"
+              >
+                {emptyCount > 0 ? 'Choose a place' : 'No free places'}
+              </button>
+            </div>
           </div>
-        </div>
-      ) : viewMode === 'map' ? (
-        <div className="space-y-4">
-          <div
-            className="bg-white rounded-2xl border border-[#CBD5E1] p-4 shadow-xs relative overflow-hidden"
-            style={{ position: 'relative', overflow: 'hidden', zIndex: 0 }}
-          >
-            <MysoreLeafletMap
-              locations={filteredLocations}
-              userCoordinates={currentLocation?.coordinates}
-              selectedLocation={selectedLocation}
-              onSelectLocation={setSelectedLocation}
-              height="420px"
-            />
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {filteredLocations.map((loc) => (
-              <ParkingCard key={loc.id} location={loc} />
-            ))}
-          </div>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {filteredLocations.map((loc) => (
-            <ParkingCard key={loc.id} location={loc} />
-          ))}
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

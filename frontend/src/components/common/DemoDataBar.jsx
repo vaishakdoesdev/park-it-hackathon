@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import Button from './Button';
 import DemoProfileSelectorModal from './DemoProfileSelectorModal';
-import { Sparkles, RotateCcw, Users, Car, CheckCircle2 } from 'lucide-react';
+import { RotateCcw, Users, Sparkles } from 'lucide-react';
 
 export default function DemoDataBar({ className = '' }) {
   const { isSampleMode, sampleProfile, resetSampleMode } = useAuth();
@@ -12,54 +11,54 @@ export default function DemoDataBar({ className = '' }) {
     <>
       {!isSampleMode ? (
         <div
-          className={`bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs ${className}`}
+          className={`bg-white border border-[#E5E7EB] rounded-2xl px-4 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs ${className}`}
         >
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#2563EB] text-white flex items-center justify-center shrink-0 shadow-xs">
-              <Sparkles className="w-5 h-5" />
+            <div className="w-9 h-9 rounded-xl bg-[#1769D2] text-white flex items-center justify-center shrink-0">
+              <Sparkles className="w-4 h-4" />
             </div>
             <div>
-              <h4 className="text-xs font-bold text-[#163A70] flex items-center gap-1.5">
-                <span>Want to test PARKit with sample Mysore records?</span>
-                <span className="px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-[#2563EB] text-white">
-                  5 PROFILES
+              <div className="flex items-center gap-2">
+                <h4 className="text-xs font-bold text-[#172B46]">
+                  Preview PARKit with Mysore sample records
+                </h4>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#F3F4F6] text-[#172B46]">
+                  5 profiles
                 </span>
-              </h4>
-              <p className="text-[11px] text-[#64748B] mt-0.5">
-                Load Anusha, Vismaya, Vaishakh, Tarun, or Deepak to preview vehicles, parking hubs, and INR payments.
+              </div>
+              <p className="text-[11px] text-[#71717A] mt-0.5">
+                Load Anusha, Vismaya, Vaishakh, Tarun, or Deepak to explore hubs, sessions, and INR receipts.
               </p>
             </div>
           </div>
 
-          <Button
+          <button
             type="button"
-            variant="primary"
-            size="sm"
             onClick={() => setModalOpen(true)}
-            className="flex items-center gap-1.5 shrink-0 whitespace-nowrap shadow-xs"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#1769D2] hover:bg-[#1456A0] text-white transition-colors cursor-pointer shrink-0"
           >
             <Users className="w-3.5 h-3.5" />
             <span>Load Demo Data</span>
-          </Button>
+          </button>
         </div>
       ) : (
         <div
-          className={`bg-amber-50 border border-amber-300 rounded-2xl p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs ${className}`}
+          className={`bg-[#1769D2] text-white rounded-2xl px-4 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm ${className}`}
         >
           <div className="flex items-center gap-3 min-w-0">
-            <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-amber-500 text-white uppercase tracking-wider shrink-0">
-              DEMO
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-black uppercase tracking-wider shrink-0">
+              Demo
             </span>
             <div className="min-w-0">
-              <p className="text-xs text-amber-950 font-bold flex items-center gap-1.5 truncate">
+              <p className="text-xs font-medium text-zinc-200 flex items-center gap-1.5 truncate">
                 <span>Active Profile:</span>
-                <strong className="text-[#163A70]">{sampleProfile?.name}</strong>
-                <span className="text-[11px] font-normal text-amber-800 hidden sm:inline">
-                  ({sampleProfile?.primaryVehicle} – {sampleProfile?.plate})
+                <strong className="text-white font-bold">{sampleProfile?.name}</strong>
+                <span className="text-[11px] text-zinc-400 hidden sm:inline">
+                  ({sampleProfile?.location?.locality || 'Mysore'})
                 </span>
               </p>
-              <p className="text-[11px] text-amber-800">
-                Sample vehicles, Mysore hubs, session history, and transaction receipts loaded.
+              <p className="text-[11px] text-zinc-400 truncate">
+                Sample Mysore hubs, session history, and INR receipts loaded.
               </p>
             </div>
           </div>
@@ -68,25 +67,24 @@ export default function DemoDataBar({ className = '' }) {
             <button
               type="button"
               onClick={() => setModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-[#2563EB] hover:bg-blue-50 border border-blue-200 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-white border border-zinc-700 transition-colors cursor-pointer"
             >
               <Users className="w-3.5 h-3.5" />
-              <span>Switch Profile</span>
+              <span>Switch</span>
             </button>
 
             <button
               type="button"
               onClick={resetSampleMode}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-amber-800 hover:bg-amber-100 border border-amber-300 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white hover:bg-zinc-200 text-black transition-colors cursor-pointer"
             >
-              <RotateCcw className="w-3.5 h-3.5 text-amber-700" />
-              <span>Reset Demo Data</span>
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset</span>
             </button>
           </div>
         </div>
       )}
 
-      {/* Selectable Profile Modal */}
       <DemoProfileSelectorModal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
@@ -94,4 +92,3 @@ export default function DemoDataBar({ className = '' }) {
     </>
   );
 }
-

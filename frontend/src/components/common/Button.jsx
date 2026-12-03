@@ -7,25 +7,27 @@ export default function Button({
   size = 'md', // 'sm' | 'md' | 'lg'
   loading = false,
   disabled = false,
+  fullWidth = false,
   className = '',
   icon: Icon,
   onClick,
   ...props
 }) {
-  const baseStyles = 'inline-flex items-center justify-center font-bold rounded-xl transition-all duration-150 cursor-pointer focus:outline-none focus:ring-2 focus:ring-offset-2 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none disabled:active:scale-100';
+  const baseStyles =
+    'inline-flex items-center justify-center font-semibold rounded-full transition-all duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1769D2]/40 focus-visible:ring-offset-2 active:scale-[0.98] disabled:opacity-45 disabled:pointer-events-none disabled:active:scale-100';
 
   const sizeStyles = {
-    sm: 'px-3 py-1.5 text-xs gap-1.5',
-    md: 'px-4 py-2.5 text-sm gap-2',
-    lg: 'px-6 py-3 text-base gap-2.5',
+    sm: 'px-4 py-2 text-xs gap-1.5',
+    md: 'px-5 py-2.5 text-sm gap-2',
+    lg: 'px-6 py-3.5 text-sm gap-2.5',
   };
 
   const variantStyles = {
-    primary: 'bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-md shadow-[#2563EB]/20 focus:ring-[#2563EB]',
-    secondary: 'bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#163A70] border border-[#BFDBFE] focus:ring-[#2563EB]',
-    outline: 'border border-[#CBD5E1] hover:border-[#2563EB] text-[#172554] hover:text-[#2563EB] bg-white focus:ring-[#2563EB]',
-    danger: 'bg-rose-600 hover:bg-rose-700 text-white shadow-md shadow-rose-600/20 focus:ring-rose-500',
-    ghost: 'text-[#64748B] hover:text-[#172554] hover:bg-[#EFF6FF] bg-transparent',
+    primary: 'bg-[#1769D2] hover:bg-[#1456A0] text-white shadow-sm',
+    secondary: 'bg-[#EAF3FF] hover:bg-[#D6E6FF] text-[#172B46] border border-[#D6E6FF]',
+    outline: 'border border-[#D6E6FF] hover:border-[#1769D2] text-[#172B46] bg-white hover:bg-[#EAF3FF]',
+    danger: 'bg-red-600 hover:bg-red-700 text-white shadow-sm',
+    ghost: 'text-[#526580] hover:text-[#172B46] hover:bg-[#EAF3FF] bg-transparent',
   };
 
   return (
@@ -33,7 +35,9 @@ export default function Button({
       type={type}
       disabled={disabled || loading}
       onClick={onClick}
-      className={`${baseStyles} ${sizeStyles[size] || sizeStyles.md} ${variantStyles[variant] || variantStyles.primary} ${className}`}
+      className={`${baseStyles} ${sizeStyles[size] || sizeStyles.md} ${variantStyles[variant] || variantStyles.primary} ${
+        fullWidth ? 'w-full' : ''
+      } ${className}`}
       {...props}
     >
       {loading ? (

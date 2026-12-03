@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import ParkingCard from './ParkingCard';
-import SearchBar from '../common/SearchBar';
 import EmptyState from '../common/EmptyState';
 import { Compass, Zap } from 'lucide-react';
 import { SLOT_STATUS } from '../../utils/constants';
@@ -11,7 +10,6 @@ export default function ParkingList({
   selectedLocality = 'all',
   onLocalityChange,
 }) {
-  const [search, setSearch] = useState('');
   const [filterAvailableOnly, setFilterAvailableOnly] = useState(false);
   const [filterEvOnly, setFilterEvOnly] = useState(false);
   const [sortBy, setSortBy] = useState('distance'); // 'distance' | 'price' | 'available'
@@ -21,18 +19,13 @@ export default function ParkingList({
 
   // Filtering
   const filtered = locations.filter((loc) => {
-    const matchesSearch =
-      loc.name.toLowerCase().includes(search.toLowerCase()) ||
-      loc.address.toLowerCase().includes(search.toLowerCase()) ||
-      (loc.locality && loc.locality.toLowerCase().includes(search.toLowerCase()));
-
     const matchesLocality = selectedLocality === 'all' || loc.locality === selectedLocality;
 
     const emptyCount = loc.slots?.filter(s => s.status === SLOT_STATUS.EMPTY).length || 0;
     const matchesAvailable = !filterAvailableOnly || emptyCount > 0;
     const matchesEv = !filterEvOnly || loc.slots?.some(s => s.type === 'ev' && s.status === SLOT_STATUS.EMPTY);
 
-    return matchesSearch && matchesLocality && matchesAvailable && matchesEv;
+    return matchesLocality && matchesAvailable && matchesEv;
   });
 
   // Sorting
@@ -49,15 +42,8 @@ export default function ParkingList({
 
   return (
     <div className="space-y-4">
-      {/* Search and Filters Bar */}
+      {/* Filters Bar */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-        <SearchBar
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          onClear={() => setSearch('')}
-          placeholder="Search Mysore locality (e.g. Gokulam, Vijayanagar, Nazarbad)..."
-        />
-
         <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
           {/* Locality Dropdown Filter */}
           <select
@@ -112,11 +98,10 @@ export default function ParkingList({
       {sorted.length === 0 ? (
         <EmptyState
           icon={Compass}
-          title="No Mysore parking locations match your search"
+          title="No Mysore parking locations match your filter"
           description="Try broadening your locality filter or clear the availability checkboxes."
           actionLabel="Show All Mysore Locations"
           onAction={() => {
-            setSearch('');
             setFilterAvailableOnly(false);
             setFilterEvOnly(false);
             if (onLocalityChange) onLocalityChange('all');

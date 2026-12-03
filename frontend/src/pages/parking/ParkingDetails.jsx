@@ -1,42 +1,59 @@
 import { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { locationService } from '../../services/locationService';
 import { useParkingStatus } from '../../hooks/useParkingStatus';
-import CameraStatus from '../../components/parking/CameraStatus';
-import AvailabilitySummary from '../../components/parking/AvailabilitySummary';
+import { usePwa } from '../../context/PwaContext';
 import SlotGrid from '../../components/parking/SlotGrid';
 import Loader from '../../components/common/Loader';
 import ErrorState from '../../components/common/ErrorState';
-import { MapPin, Navigation, CreditCard, RefreshCw, ArrowLeft, ShieldCheck, Zap, Info } from 'lucide-react';
+import Button from '../../components/common/Button';
+import {
+  MapPin,
+  Navigation,
+  ArrowLeft,
+  Star,
+  Building2,
+  ParkingSquare,
+  Accessibility,
+  WifiOff,
+  Ticket,
+  History,
+} from 'lucide-react';
 import { formatCurrency } from '../../utils/formatters';
+import { getDirectionsUrl, getLocationImage } from '../../utils/locationData';
+import { SLOT_STATUS } from '../../utils/constants';
 
 export default function ParkingDetails() {
   const { locationId } = useParams();
+  const navigate = useNavigate();
+  const { isOnline } = usePwa();
 
   const [location, setLocation] = useState(null);
   const [selectedSlot, setSelectedSlot] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Hook for live real-time camera updates & stale check
-  const {
-    status,
-    loading: statusLoading,
-    emptyCount,
-    occupiedCount,
-    uncertainCount,
-    totalSlots,
-    isStale,
-    refetch,
-  } = useParkingStatus(locationId);
+  const { emptyCount, totalSlots } = useParkingStatus(isOnline ? locationId : null);
 
   const fetchLocation = async () => {
+    if (!isOnline) {
+      setLocation(null);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
       const res = await locationService.getLocationById(locationId);
+      if (res?.isOffline || !res?.data) {
+        setError('Live parking availability requires an internet connection.');
+        setLocation(null);
+        return;
+      }
       setLocation(res.data);
-    } catch (err) {
+      const firstEmpty = res.data?.slots?.find((s) => s.status === SLOT_STATUS.EMPTY) || null;
+      setSelectedSlot(firstEmpty);
+    } catch {
       setError('Parking location details could not be found.');
     } finally {
       setLoading(false);
@@ -45,170 +62,195 @@ export default function ParkingDetails() {
 
   useEffect(() => {
     fetchLocation();
-  }, [locationId]);
+  }, [locationId, isOnline]);
 
-  if (loading) {
-    return <Loader text="Loading bay status & camera feeds..." />;
-  }
-
-  if (error || !location) {
-    return <ErrorState message={error || 'Location not found'} onRetry={fetchLocation} />;
-  }
-
-  const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(location.address || (location.name + ', Mysore, Karnataka'))}`;
-
-  // Synchronize slot statuses with live WebSocket / polling updates
-  const currentSlots = (location.slots || []).map(s => {
-    if (Array.isArray(status?.slots)) {
-      const liveSlot = status.slots.find(ls => (ls.slot_id || ls.id) === s.id);
-      if (liveSlot) {
-        return {
-          ...s,
-          status: liveSlot.status,
-          isOccupied: liveSlot.status === 'OCCUPIED' || !liveSlot.available,
-        };
-      }
-    }
-    return s;
-  });
-
-  const activeSelectedSlot = currentSlots.find(s => s.id === selectedSlot?.id) || selectedSlot;
-  const isSelectedOccupied = activeSelectedSlot?.status === 'OCCUPIED';
-  const isLotFull = emptyCount === 0 && currentSlots.length > 0;
-
-  return (
-    <div className="space-y-6 animate-fade-in">
-      {/* Back button */}
-      <div>
-        <Link
-          to="/explore"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#64748B] hover:text-[#2563EB] transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Back to Mysore Locations</span>
-        </Link>
-      </div>
-
-      {/* Main Location Header Banner */}
-      <div className="bg-white p-6 sm:p-8 rounded-2xl border border-[#E2E8F0] shadow-xs space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="px-2.5 py-0.5 rounded text-[10px] font-bold bg-[#EFF6FF] text-[#2563EB] border border-[#BFDBFE] uppercase tracking-wider">
-                PARKit Registered Hub
-              </span>
-              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                DEMO DATA
-              </span>
-              {location.locality && (
-                <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700">
-                  {location.locality}, Mysore
-                </span>
-              )}
-            </div>
-
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#163A70] mt-2">
-              {location.name}
-            </h1>
-
-            <p className="text-xs sm:text-sm text-[#64748B] flex items-center gap-1.5 mt-1.5">
-              <MapPin className="w-4 h-4 text-[#2563EB] shrink-0" />
-              <span>{location.address}</span>
-            </p>
-          </div>
-
-          {/* Pricing & Navigation Action */}
-          <div className="sm:text-right space-y-2 shrink-0">
-            <div>
-              <span className="text-2xl font-extrabold text-[#2563EB]">
-                {formatCurrency(location.hourlyRate)}
-              </span>
-              <span className="text-xs text-[#64748B] font-medium"> / hour</span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <a
-                href={mapsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-[#F8FAFC] hover:bg-[#EFF6FF] text-[#163A70] border border-[#CBD5E1] transition-colors"
-              >
-                <Navigation className="w-3.5 h-3.5 text-[#2563EB]" />
-                <span>Directions</span>
-              </a>
-
-              {isSelectedOccupied ? (
-                <button
-                  disabled
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-rose-100 text-rose-700 border border-rose-300 cursor-not-allowed shadow-none"
-                  title={`Bay #${activeSelectedSlot.number} is occupied`}
-                >
-                  <CreditCard className="w-3.5 h-3.5" />
-                  <span>Bay #{activeSelectedSlot.number} Occupied</span>
-                </button>
-              ) : isLotFull && !activeSelectedSlot ? (
-                <button
-                  disabled
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-gray-200 text-gray-500 border border-gray-300 cursor-not-allowed shadow-none"
-                  title="Facility is fully occupied"
-                >
-                  <CreditCard className="w-3.5 h-3.5" />
-                  <span>Facility Full (0 Vacancies)</span>
-                </button>
-              ) : (
-                <Link
-                  to={activeSelectedSlot ? `/checkout/${location.id}?slot_id=${activeSelectedSlot.id}` : `/checkout/${location.id}`}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#2563EB] hover:bg-blue-700 text-white shadow-md shadow-blue-500/20 transition-all"
-                >
-                  <CreditCard className="w-3.5 h-3.5" />
-                  <span>{activeSelectedSlot ? `Book Bay #${activeSelectedSlot.number}` : 'Pay Session (INR)'}</span>
-                </Link>
-              )}
-            </div>
-          </div>
+  if (!isOnline) {
+    return (
+      <div className="bg-white rounded-3xl border border-[#D6E6FF] p-8 text-center space-y-4 shadow-xs max-w-lg mx-auto">
+        <div className="w-12 h-12 rounded-2xl bg-[#EAF3FF] text-[#1769D2] mx-auto flex items-center justify-center">
+          <WifiOff className="w-6 h-6" />
         </div>
-
-        {/* Live Warning if selected bay is occupied */}
-        {isSelectedOccupied && (
-          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
-            <span className="text-base">🚫</span>
-            <span>
-              <strong>Bay #{activeSelectedSlot.number} is occupied.</strong> You cannot reserve an occupied bay. Please click an empty green bay to book.
-            </span>
-          </div>
-        )}
-
-        {/* Live Camera Feed Freshness */}
-        <CameraStatus
-          camera={status?.camera || location.camera}
-          onRecalibrate={refetch}
-        />
-      </div>
-
-      {/* Availability Breakdown */}
-      <AvailabilitySummary
-        emptyCount={emptyCount}
-        occupiedCount={occupiedCount}
-        uncertainCount={uncertainCount}
-        totalSlots={totalSlots || currentSlots.length}
-      />
-
-      {/* Visual Slot Grid */}
-      <SlotGrid
-        slots={currentSlots}
-        onSelectSlot={setSelectedSlot}
-        selectedSlotId={selectedSlot?.id}
-      />
-
-      {/* Policy Notice as per section 3 */}
-      <div className="p-4 rounded-xl bg-white border border-[#E2E8F0] shadow-xs text-xs text-[#64748B] flex items-start gap-3">
-        <ShieldCheck className="w-5 h-5 text-[#2563EB] shrink-0 mt-0.5" />
-        <div className="space-y-1">
-          <h5 className="font-bold text-[#163A70]">PARKit Transparency Standard</h5>
-          <p>
-            Slots marked as <strong>UNCERTAIN</strong> are excluded from available space counts to prevent arriving at filled bays. Payment settles parking session rates in Indian Rupees (₹) and does not guarantee reservation or slot locking.
+        <div className="space-y-1.5">
+          <h2 className="text-lg font-extrabold text-[#172B46]">Internet connection required</h2>
+          <p className="text-xs sm:text-sm text-[#526580] leading-relaxed">
+            Live slot availability, booking, and payment require an active internet connection.
           </p>
         </div>
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+          <Link to="/sessions">
+            <Button type="button" variant="primary" size="sm" icon={Ticket}>
+              Saved Bookings
+            </Button>
+          </Link>
+          <Link to="/parking-history">
+            <Button type="button" variant="secondary" size="sm" icon={History}>
+              Bookings History
+            </Button>
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (loading) return <Loader text="Loading parking details..." />;
+  if (error || !location) return <ErrorState message={error || 'Location not found'} onRetry={fetchLocation} />;
+
+  const mapsUrl = getDirectionsUrl(location);
+  const resolvedEmptyCount =
+    emptyCount || location.slots?.filter((s) => s.status === SLOT_STATUS.EMPTY).length || 0;
+  const resolvedTotal = totalSlots || location.slots?.length || 0;
+  const accessibleCount =
+    location.slots?.filter((s) => s.type === 'accessible').length || 0;
+
+  return (
+    <div className="space-y-6 pb-8 animate-fade-in">
+      <Link
+        to="/home"
+        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#526580] hover:text-[#1769D2]"
+      >
+        <ArrowLeft className="w-4 h-4" />
+        <span>Back to Home</span>
+      </Link>
+
+      {/* Large Photo + Header Details Card */}
+      <div className="bg-white rounded-3xl border border-[#E5EAF1] shadow-sm overflow-hidden">
+        <div className="relative h-[200px] sm:h-[280px] bg-[#EAF3FF]">
+          <img
+            src={getLocationImage(location)}
+            alt={location.name}
+            className="w-full h-full object-cover"
+          />
+          <span className="absolute bottom-3 left-4 px-3.5 py-1.5 rounded-full bg-white/95 border border-[#E5EAF1] text-xs font-extrabold text-[#16A36A] shadow-sm">
+            {resolvedEmptyCount} Available
+          </span>
+          <a
+            href={mapsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="absolute bottom-3 right-4 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/95 hover:bg-[#EAF3FF] border border-[#E5EAF1] text-xs font-bold text-[#172B46] shadow-sm"
+          >
+            <Navigation className="w-3.5 h-3.5 text-[#1769D2]" />
+            <span>Directions</span>
+          </a>
+        </div>
+
+        <div className="p-5 sm:p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+            <div>
+              <h1 className="text-xl sm:text-2xl font-extrabold text-[#172B46]">
+                {location.name}
+              </h1>
+              <p className="text-xs sm:text-sm text-[#526580] flex items-center gap-1.5 mt-1">
+                <MapPin className="w-4 h-4 text-[#1769D2] shrink-0" />
+                <span>{location.address}</span>
+              </p>
+            </div>
+            <div className="sm:text-right shrink-0 tabular-nums">
+              <span className="text-2xl font-extrabold text-[#1769D2]">
+                {formatCurrency(location.hourlyRate)}
+              </span>
+              <span className="text-xs text-[#526580]"> / hour</span>
+            </div>
+          </div>
+
+          {/* 2x2 Stat Tiles */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="p-3.5 rounded-2xl bg-[#F7F9FC] border border-[#D6E6FF] flex items-center gap-3">
+              <div className="p-2 rounded-xl bg-[#EAF3FF] text-[#1769D2]">
+                <Star className="w-4 h-4" />
+              </div>
+              <div>
+                <span className="text-[10px] font-bold uppercase text-[#526580] block">Rating</span>
+                <strong className="text-sm font-extrabold text-[#172B46]">
+                  {location.rating || '4.6'}
+                </strong>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-[#F7F9FC] border border-[#D6E6FF] flex items-center gap-3">
+              <div className="p-2 rounded-xl bg-[#EAF3FF] text-[#1769D2]">
+                <Building2 className="w-4 h-4" />
+              </div>
+              <div>
+                <span className="text-[10px] font-bold uppercase text-[#526580] block">Type</span>
+                <strong className="text-sm font-extrabold text-[#172B46]">
+                  {location.type || 'Parking Hub'}
+                </strong>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-[#F7F9FC] border border-[#D6E6FF] flex items-center gap-3">
+              <div className="p-2 rounded-xl bg-[#EAF3FF] text-[#1769D2]">
+                <ParkingSquare className="w-4 h-4" />
+              </div>
+              <div>
+                <span className="text-[10px] font-bold uppercase text-[#526580] block">
+                  Total Spaces
+                </span>
+                <strong className="text-sm font-extrabold text-[#172B46] tabular-nums">
+                  {resolvedTotal}
+                </strong>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-[#F7F9FC] border border-[#D6E6FF] flex items-center gap-3">
+              <div className="p-2 rounded-xl bg-[#EAF3FF] text-[#1769D2]">
+                <Accessibility className="w-4 h-4" />
+              </div>
+              <div>
+                <span className="text-[10px] font-bold uppercase text-[#526580] block">
+                  Accessible
+                </span>
+                <strong className="text-sm font-extrabold text-[#172B46] tabular-nums">
+                  {accessibleCount} spaces
+                </strong>
+              </div>
+            </div>
+          </div>
+
+          {/* Facilities */}
+          {location.features?.length > 0 && (
+            <div className="space-y-2">
+              <span className="text-xs font-bold text-[#526580] uppercase tracking-wider block">
+                Facilities
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {location.features.map((f) => (
+                  <span
+                    key={f}
+                    className="px-3.5 py-1.5 rounded-full bg-[#EAF3FF] border border-[#D6E6FF] text-xs font-bold text-[#172B46]"
+                  >
+                    {f}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Book a place button */}
+          <button
+            type="button"
+            onClick={() => {
+              const el = document.getElementById('slot-selection-section');
+              if (el) el.scrollIntoView({ behavior: 'smooth' });
+            }}
+            className="w-full py-3.5 px-6 rounded-full bg-[#1769D2] hover:bg-[#1456A0] text-white font-extrabold text-sm shadow-md transition-colors cursor-pointer"
+          >
+            Book a place
+          </button>
+        </div>
+      </div>
+
+      {/* Select Space Section */}
+      <div id="slot-selection-section">
+        <SlotGrid
+          slots={location.slots || []}
+          selectedSlotId={selectedSlot?.id}
+          onSelectSlot={(slot) => setSelectedSlot(slot)}
+          onProceedWithSlot={(slot) =>
+            navigate(`/checkout/${location.id}?slot=${encodeURIComponent(slot.number)}`)
+          }
+        />
       </div>
     </div>
   );

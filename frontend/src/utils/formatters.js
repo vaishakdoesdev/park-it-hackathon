@@ -1,4 +1,4 @@
-// Formatting helpers for PARKit
+// Formatting helpers for PRAKit
 export { formatDateTime, formatTimeOnly, formatRelativeTime, isDataStale } from './dateHelpers';
 
 export function formatCurrency(amount) {
@@ -26,9 +26,4 @@ export function formatDuration(minutes) {
   if (hrs === 0) return `${mins}m`;
   if (mins === 0) return `${hrs}h`;
   return `${hrs}h ${mins}m`;
-}
-
-export function formatPlateNumber(plate) {
-  if (!plate) return '';
-  return plate.toUpperCase().trim();
 }

@@ -4,7 +4,9 @@
   border: 1px solid var(--border-subtle);
   border-radius: 1rem;
   box-shadow: var(--shadow-card);
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .parkit-card-interactive {
@@ -12,13 +14,22 @@
   border: 1px solid var(--border-subtle);
   border-radius: 1rem;
   box-shadow: var(--shadow-card);
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .parkit-card-interactive:hover {
-  transform: translateY(-2px);
-  border-color: #2563EB;
-  box-shadow: 0 8px 24px -4px rgba(37, 99, 235, 0.12);
+  transform: translateY(-1px);
+  border-color: var(--border-focus);
+  box-shadow: var(--shadow-floating);
+}
+
+.parkit-floating-panel {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 1.25rem;
+  box-shadow: var(--shadow-floating);
 }
 
 .parkit-elevated {
@@ -26,26 +37,36 @@
   border: 1px solid var(--border-subtle);
 }
 
-/* Status Badges */
+/* Status Badges — Strictly Green (Available), Red (Occupied), Yellow (Uncertain) */
 .badge-empty {
-  background-color: rgba(22, 163, 74, 0.12);
-  color: #16A34A;
-  border: 1px solid rgba(22, 163, 74, 0.25);
+  background-color: rgba(22, 163, 74, 0.1);
+  color: #15803D;
+  border: 1px solid rgba(22, 163, 74, 0.28);
 }
 
 .badge-occupied {
-  background-color: rgba(220, 38, 38, 0.12);
-  color: #DC2626;
-  border: 1px solid rgba(220, 38, 38, 0.25);
+  background-color: rgba(220, 38, 38, 0.1);
+  color: #B91C1C;
+  border: 1px solid rgba(220, 38, 38, 0.28);
 }
 
 .badge-uncertain {
-  background-color: rgba(217, 119, 6, 0.12);
-  color: #D97706;
-  border: 1px solid rgba(217, 119, 6, 0.25);
+  background-color: rgba(234, 179, 8, 0.14);
+  color: #A16207;
+  border: 1px solid rgba(234, 179, 8, 0.4);
 }
 
-/* Custom Scrollbar */
+/* Custom Selection & Scrollbar */
+::selection {
+  background-color: #09090B;
+  color: #FFFFFF;
+}
+
+.dark ::selection {
+  background-color: #FFFFFF;
+  color: #09090B;
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -54,23 +75,57 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
+  background: #D4D4D8;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #2563EB;
+  background: #71717A;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: #3F3F46;
+}
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: #71717A;
+}
+
+/* Keyframe animations */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes slideInRight {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-scale-in {
+  animation: scaleIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-slide-in {
+  animation: slideInRight 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 /* =========================================================================
-   PARKit Leaflet Map Layout & Container Containment
-   Ensures map stays strictly inside designated container with zero spillover
+   PARKit Leaflet Map Layout & Monochrome Editorial Tile Styling
    ========================================================================= */
 
 .parkit-map-wrapper {
   position: relative;
   width: 100%;
   overflow: hidden;
-  border-radius: 1rem;
+  border-radius: 1.25rem;
   z-index: 0;
   isolation: isolate;
 }
@@ -83,18 +138,27 @@
   isolation: isolate;
 }
 
-/* Constrain Leaflet core container and elements */
 .parkit-map-container .leaflet-container {
   width: 100% !important;
   height: 100% !important;
   position: relative !important;
   overflow: hidden !important;
   z-index: 0 !important;
-  font-family: inherit !important;
+  font-family: var(--font-body) !important;
   border-radius: inherit !important;
+  background-color: #EFEFEF !important;
 }
 
-/* Ensure Leaflet controls and attribution stay contained within map */
+/* Subtle muted monochrome map tiles like modern ride-hailing maps */
+.parkit-map-container .leaflet-tile-pane {
+  z-index: 2 !important;
+  filter: grayscale(85%) contrast(1.04) brightness(1.03);
+}
+
+.dark .parkit-map-container .leaflet-tile-pane {
+  filter: grayscale(100%) invert(92%) contrast(0.95) brightness(0.9);
+}
+
 .parkit-map-container .leaflet-top,
 .parkit-map-container .leaflet-bottom {
   position: absolute !important;
@@ -107,45 +171,45 @@
   pointer-events: auto !important;
 }
 
-/* Confine Panes so they never exceed container stacking context */
-.parkit-map-container .leaflet-pane {
-  z-index: 1 !important;
+/* Clean rounded Leaflet zoom control */
+.parkit-map-container .leaflet-bar {
+  border: 1px solid #E5E7EB !important;
+  border-radius: 0.75rem !important;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08) !important;
 }
 
-.parkit-map-container .leaflet-tile-pane {
-  z-index: 2 !important;
+.parkit-map-container .leaflet-bar a {
+  background-color: #FFFFFF !important;
+  color: #09090B !important;
+  border-bottom: 1px solid #E5E7EB !important;
+  width: 32px !important;
+  height: 32px !important;
+  line-height: 32px !important;
+  font-weight: 700 !important;
 }
 
-.parkit-map-container .leaflet-overlay-pane {
-  z-index: 3 !important;
+.parkit-map-container .leaflet-bar a:hover {
+  background-color: #F3F4F6 !important;
 }
 
-.parkit-map-container .leaflet-shadow-pane {
-  z-index: 4 !important;
-}
+.parkit-map-container .leaflet-pane { z-index: 1 !important; }
+.parkit-map-container .leaflet-overlay-pane { z-index: 3 !important; }
+.parkit-map-container .leaflet-shadow-pane { z-index: 4 !important; }
+.parkit-map-container .leaflet-marker-pane { z-index: 5 !important; }
+.parkit-map-container .leaflet-tooltip-pane { z-index: 6 !important; }
+.parkit-map-container .leaflet-popup-pane { z-index: 7 !important; }
 
-.parkit-map-container .leaflet-marker-pane {
-  z-index: 5 !important;
-}
-
-.parkit-map-container .leaflet-tooltip-pane {
-  z-index: 6 !important;
-}
-
-.parkit-map-container .leaflet-popup-pane {
-  z-index: 7 !important;
-}
-
-/* Popup and tooltip styling within container */
 .parkit-map-container .leaflet-popup {
   z-index: 7 !important;
 }
 
 .parkit-map-container .leaflet-popup-content-wrapper {
   border-radius: 1rem !important;
-  box-shadow: 0 10px 25px -5px rgba(22, 58, 112, 0.25) !important;
-  border: 1px solid #CBD5E1 !important;
+  box-shadow: 0 14px 30px -6px rgba(0, 0, 0, 0.22) !important;
+  border: 1px solid #E5E7EB !important;
   padding: 4px !important;
+  background: #FFFFFF !important;
 }
 
 .parkit-map-container .leaflet-popup-content {
@@ -155,4 +219,12 @@
 
 .parkit-map-container .leaflet-popup-tip {
   background: #FFFFFF !important;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

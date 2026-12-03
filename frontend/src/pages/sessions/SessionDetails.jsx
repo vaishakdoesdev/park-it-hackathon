@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { sessionService } from '../../services/sessionService';
+import { DEMO_LOCATIONS } from '../../services/mockData';
 import Loader from '../../components/common/Loader';
 import ErrorState from '../../components/common/ErrorState';
-import { ArrowLeft, Car, MapPin, Clock, CreditCard, CheckCircle2, ShieldCheck, User } from 'lucide-react';
+import { ArrowLeft, MapPin, CheckCircle2, Phone, Navigation } from 'lucide-react';
 import { formatCurrency, formatDateTime } from '../../utils/formatters';
+import { getDirectionsUrl } from '../../utils/locationData';
 
 export default function SessionDetails() {
   const { sessionId } = useParams();
@@ -20,10 +22,10 @@ export default function SessionDetails() {
         if (res.data) {
           setSession(res.data);
         } else {
-          setError('Session not found.');
+          setError('Booking not found.');
         }
-      } catch (err) {
-        setError('Error fetching session details.');
+      } catch {
+        setError('Error retrieving booking details.');
       } finally {
         setLoading(false);
       }
@@ -31,104 +33,116 @@ export default function SessionDetails() {
     fetchSession();
   }, [sessionId]);
 
-  if (loading) return <Loader text="Retrieving session invoice..." />;
-  if (error || !session) return <ErrorState message={error || 'Session not found'} />;
+  if (loading) return <Loader text="Retrieving booking ticket..." />;
+  if (error || !session) return <ErrorState message={error || 'Booking not found'} />;
+
+  const matchedLocation = DEMO_LOCATIONS.find(
+    (l) => l.id === session.locationId || l.name === session.locationName
+  );
+  const directionsUrl = getDirectionsUrl(
+    matchedLocation || { name: session.locationName, address: session.locationAddress }
+  );
+  const locationPhone = matchedLocation?.phone || null;
 
   return (
-    <div className="max-w-2xl mx-auto space-y-5 animate-fade-in">
+    <div className="max-w-md mx-auto space-y-4 animate-fade-in">
       <Link
-        to="/sessions"
-        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#64748B] hover:text-[#2563EB]"
+        to="/parking-history"
+        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#526580] hover:text-[#172B46]"
       >
         <ArrowLeft className="w-4 h-4" />
-        <span>Back to Sessions</span>
+        <span>Back to Bookings</span>
       </Link>
 
-      <div className="bg-white p-6 sm:p-8 rounded-2xl border border-[#E2E8F0] shadow-xs space-y-6">
-        {/* Header */}
-        <div className="flex items-start justify-between gap-4 pb-4 border-b border-[#E2E8F0]">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
-                Session Invoice
+      {/* Light Blue Ticket Card */}
+      <div className="bg-[#EAF3FF] border border-[#D6E6FF] p-4 sm:p-5 rounded-[20px] shadow-lg">
+        <div className="bg-white rounded-t-[20px] p-5 text-center space-y-2.5">
+          <div className="w-11 h-11 rounded-full bg-emerald-50 text-[#16A34A] mx-auto flex items-center justify-center">
+            <CheckCircle2 className="w-6 h-6" />
+          </div>
+          <h2 className="text-lg font-extrabold text-[#172B46]">
+            {session.status === 'ACTIVE' ? 'Active Parking Booking' : 'Completed Parking Receipt'}
+          </h2>
+
+          <div className="grid grid-cols-2 gap-3 pt-1">
+            <div className="p-3 rounded-2xl bg-[#F5F9FF] border border-[#D6E6FF]">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#526580] block">
+                Slot
               </span>
-              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#EFF6FF] text-[#2563EB] border border-[#BFDBFE]">
-                DEMO DATA
-              </span>
-            </div>
-            <h2 className="text-xl font-extrabold text-[#163A70] mt-1">
-              {session.locationName}
-            </h2>
-            <p className="text-xs text-[#64748B] flex items-center gap-1 mt-1">
-              <MapPin className="w-3.5 h-3.5 text-[#2563EB]" />
-              {session.locationAddress}
-            </p>
-          </div>
-
-          <div className="text-right">
-            <span className="text-2xl font-extrabold text-[#2563EB]">
-              {formatCurrency(session.amountPaid || session.estimatedAmount)}
-            </span>
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full mt-1">
-              <CheckCircle2 className="w-3 h-3" />
-              {session.status}
-            </span>
-          </div>
-        </div>
-
-        {/* Vehicle & Slot Info */}
-        <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-          <div>
-            <span className="text-[10px] text-[#64748B] uppercase font-bold block">Driver</span>
-            <strong className="text-[#163A70] flex items-center gap-1">
-              <User className="w-3 h-3 text-[#2563EB]" />
-              {session.driverName || 'Driver'}
-            </strong>
-          </div>
-          <div>
-            <span className="text-[10px] text-[#64748B] uppercase font-bold block">Vehicle Plate</span>
-            <strong className="font-mono text-sm text-[#2563EB]">{session.vehiclePlate}</strong>
-          </div>
-          <div>
-            <span className="text-[10px] text-[#64748B] uppercase font-bold block">Model / Type</span>
-            <strong className="text-[#172554]">{session.vehicleModel}</strong>
-          </div>
-          <div>
-            <span className="text-[10px] text-[#64748B] uppercase font-bold block">Assigned Bay</span>
-            <strong className="text-sm font-mono text-[#2563EB]">{session.slotNumber || 'Bay 01'}</strong>
-          </div>
-        </div>
-
-        {/* Timeline */}
-        <div className="space-y-3 text-xs">
-          <h4 className="font-extrabold text-[#163A70] uppercase tracking-wider text-[11px]">
-            Timeline &amp; Duration
-          </h4>
-          <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-[#64748B]">Entry Timestamp:</span>
-              <strong className="text-[#172554]">{formatDateTime(session.entryTime)}</strong>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-[#64748B]">Exit Timestamp:</span>
-              <strong className="text-[#172554]">
-                {session.exitTime ? formatDateTime(session.exitTime) : 'Ongoing active session'}
+              <strong className="text-base font-extrabold font-mono text-[#172B46] block mt-0.5">
+                {session.slotNumber || 'Bay 01'}
               </strong>
             </div>
-            <div className="flex items-center justify-between pt-2 border-t border-[#E2E8F0]">
-              <span className="text-[#64748B]">Calculated Duration:</span>
-              <strong className="text-[#172554]">~{session.durationMinutes} minutes</strong>
+            <div className="p-3 rounded-2xl bg-[#F5F9FF] border border-[#D6E6FF]">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#526580] block">
+                Price Paid
+              </span>
+              <strong className="text-base font-extrabold text-[#1769D2] tabular-nums block mt-0.5">
+                {formatCurrency(session.amountPaid || session.estimatedAmount)}
+              </strong>
             </div>
           </div>
         </div>
 
-        {/* Reference */}
-        <div className="flex items-center justify-between text-xs text-[#64748B] pt-3 border-t border-[#E2E8F0]">
-          <span className="font-mono text-[11px]">Ref: {session.transactionId || session.id}</span>
-          <span className="flex items-center gap-1 text-[#2563EB] font-bold">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            Verified by Backend Vision
-          </span>
+        {/* Perforated Divider */}
+        <div className="relative bg-white py-2 flex items-center">
+          <div className="w-6 h-6 rounded-full bg-[#EAF3FF] -ml-3 shrink-0" />
+          <div className="flex-1 border-t-2 border-dashed border-[#D6E6FF] mx-1" />
+          <div className="w-6 h-6 rounded-full bg-[#EAF3FF] -mr-3 shrink-0" />
+        </div>
+
+        <div className="bg-white rounded-b-[20px] p-5 space-y-4">
+          <div className="text-center">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#526580] block">
+              Booking ID
+            </span>
+            <strong className="font-mono text-lg font-extrabold text-[#172B46] block mt-0.5">
+              {session.bookingId || session.id}
+            </strong>
+          </div>
+
+          <div className="p-3.5 rounded-2xl bg-[#F5F9FF] border border-[#D6E6FF] space-y-1.5 text-xs">
+            <h3 className="text-sm font-extrabold text-[#172B46]">{session.locationName}</h3>
+            <p className="text-[#526580] flex items-start gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-[#1769D2] shrink-0 mt-0.5" />
+              <span>{session.locationAddress}</span>
+            </p>
+            <div className="pt-2 border-t border-[#D6E6FF] flex justify-between text-[11px]">
+              <span className="text-[#526580]">Entry</span>
+              <strong className="text-[#172B46]">{formatDateTime(session.entryTime)}</strong>
+            </div>
+            <div className="flex justify-between text-[11px]">
+              <span className="text-[#526580]">Duration</span>
+              <strong className="text-[#172B46] tabular-nums">~{session.durationMinutes} min</strong>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-center gap-6">
+            {locationPhone && (
+              <a
+                href={`tel:${locationPhone.replace(/\s+/g, '')}`}
+                aria-label="Call parking location"
+                className="flex flex-col items-center gap-1.5 group"
+              >
+                <span className="w-12 h-12 rounded-full bg-[#1769D2] group-hover:bg-[#1456A0] text-white flex items-center justify-center shadow-md transition-colors">
+                  <Phone className="w-5 h-5" />
+                </span>
+                <span className="text-[11px] font-bold text-[#172B46]">Call</span>
+              </a>
+            )}
+            <a
+              href={directionsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Open directions in Google Maps"
+              className="flex flex-col items-center gap-1.5 group"
+            >
+              <span className="w-12 h-12 rounded-full bg-[#1769D2] group-hover:bg-[#1456A0] text-white flex items-center justify-center shadow-md transition-colors">
+                <Navigation className="w-5 h-5" />
+              </span>
+              <span className="text-[11px] font-bold text-[#172B46]">Directions</span>
+            </a>
+          </div>
         </div>
       </div>
     </div>

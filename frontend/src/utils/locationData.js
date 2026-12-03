@@ -329,3 +329,75 @@ export async function reverseGeocode(lat, lng) {
     formatted: `${closest.name}, Mysore (Mysuru), Karnataka, India`,
   };
 }
+
+// Build Google Maps directions URL: uses location.mapsLink if present, else LAT,LNG destination
+export function getDirectionsUrl(location) {
+  if (!location) return 'https://www.google.com/maps';
+  if (location.mapsLink && typeof location.mapsLink === 'string' && location.mapsLink.startsWith('http')) {
+    return location.mapsLink;
+  }
+  const lat = location.lat ?? location.coordinates?.lat;
+  const lng = location.lng ?? location.coordinates?.lng;
+  if (lat !== undefined && lng !== undefined && lat !== null && lng !== null) {
+    return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+  }
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
+    location.address || `${location.name || 'Mysore'}, Mysore, Karnataka`
+  )}`;
+}
+
+// Status badge helper — always returns color + explicit text label
+export function getAvailabilityBadge(emptyCount, totalSlots) {
+  if (!totalSlots || emptyCount <= 0) {
+    return {
+      label: 'Almost Full',
+      dotColor: '#DC2626',
+      bgClass: 'bg-red-50 text-red-700 border-red-200',
+      pillDotClass: 'bg-[#DC2626]',
+    };
+  }
+  const ratio = emptyCount / totalSlots;
+  if (ratio <= 0.35 || emptyCount <= 1) {
+    return {
+      label: 'Limited Spots',
+      dotColor: '#F59E0B',
+      bgClass: 'bg-amber-50 text-amber-800 border-amber-200',
+      pillDotClass: 'bg-[#F59E0B]',
+    };
+  }
+  return {
+    label: 'Open Spots',
+    dotColor: '#16A34A',
+    bgClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    pillDotClass: 'bg-[#16A34A]',
+  };
+}
+
+// Local parking photograph path for each hub
+const LOCAL_PARKING_IMAGES = {
+  loc_mys_01: '/images/parking/lot-01.jpg',
+  loc_mys_02: '/images/parking/lot-02.jpg',
+  loc_mys_03: '/images/parking/lot-03.jpg',
+  loc_mys_04: '/images/parking/lot-04.jpg',
+  loc_mys_05: '/images/parking/lot-05.jpg',
+  loc_mys_06: '/images/parking/lot-06.jpg',
+  loc_mys_07: '/images/parking/lot-07.jpg',
+  loc_mys_08: '/images/parking/lot-08.jpg',
+  loc_mys_09: '/images/parking/lot-09.jpg',
+  loc_mys_10: '/images/parking/lot-10.jpg',
+};
+
+export function getLocationImage(location) {
+  if (location?.image) return location.image;
+  if (location?.id && LOCAL_PARKING_IMAGES[location.id]) {
+    return LOCAL_PARKING_IMAGES[location.id];
+  }
+  return '/images/parking/lot-01.jpg';
+}
+
+// Estimated driving time label from straight-line km (~24 km/h urban speed)
+export function getEstimatedTravelTime(distanceKm) {
+  if (distanceKm === null || distanceKm === undefined) return null;
+  const mins = Math.max(2, Math.round((distanceKm / 24) * 60));
+  return `~${mins} min (estimated)`;
+}

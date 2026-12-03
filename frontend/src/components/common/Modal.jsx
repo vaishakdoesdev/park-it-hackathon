@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 export default function Modal({
@@ -26,11 +27,11 @@ export default function Modal({
 
   if (!isOpen) return null;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
+  return createPortal(
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 overflow-y-auto">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
+        className="fixed inset-0 z-[90] bg-[#172B46]/40 backdrop-blur-xs transition-opacity"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -39,17 +40,17 @@ export default function Modal({
       <div
         role="dialog"
         aria-modal="true"
-        className={`relative w-full ${maxWidth} rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] shadow-2xl p-6 z-10 text-[var(--text-main)] animate-scale-in`}
+        className={`relative w-full ${maxWidth} rounded-3xl bg-white border border-[#D6E6FF] shadow-2xl p-6 z-[100] text-[#172B46] animate-scale-in max-h-[90dvh] overflow-y-auto`}
       >
         {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-[var(--border-subtle)] mb-4">
-          <h3 className="text-lg font-bold tracking-tight text-[var(--text-main)]">
+        <div className="flex items-center justify-between pb-4 border-b border-[#D6E6FF] mb-4">
+          <h3 className="text-base sm:text-lg font-bold tracking-tight text-[#172B46]">
             {title}
           </h3>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-elevated)] transition-colors"
+            className="p-1.5 rounded-full text-[#526580] hover:text-[#172B46] hover:bg-[#EAF3FF] transition-colors cursor-pointer"
             aria-label="Close dialog"
           >
             <X className="w-5 h-5" />
@@ -61,7 +62,7 @@ export default function Modal({
           {children}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
-

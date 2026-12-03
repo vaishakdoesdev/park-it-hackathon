@@ -1,38 +1,38 @@
 import { CheckCircle2, XCircle, AlertTriangle, Clock } from 'lucide-react';
 import { PAYMENT_STATUS } from '../../utils/constants';
 
-export default function PaymentStatus({ status, verifiedByBackend = false }) {
+export default function PaymentStatus({ status }) {
   const configs = {
     [PAYMENT_STATUS.COMPLETED]: {
       icon: CheckCircle2,
       title: 'Payment Confirmed',
       color: 'text-emerald-700',
-      bg: 'bg-emerald-50',
+      bg: 'bg-emerald-50/70',
       border: 'border-emerald-200',
-      desc: 'Simulated UPI transaction verified by PARKit telemetry backend.',
+      desc: 'Transaction verified. Your QR check-in pass is ready below.',
     },
     [PAYMENT_STATUS.FAILED]: {
       icon: XCircle,
       title: 'Payment Unsuccessful',
-      color: 'text-rose-700',
-      bg: 'bg-rose-50',
-      border: 'border-rose-200',
-      desc: 'The payment could not be processed. Please retry with a valid payment method.',
+      color: 'text-red-700',
+      bg: 'bg-red-50/70',
+      border: 'border-red-200',
+      desc: 'The payment could not be processed. Please retry with another method.',
     },
     [PAYMENT_STATUS.PENDING]: {
       icon: Clock,
       title: 'Payment Processing',
-      color: 'text-amber-700',
-      bg: 'bg-amber-50',
-      border: 'border-amber-200',
-      desc: 'Awaiting webhook verification from payment gateway.',
+      color: 'text-yellow-800',
+      bg: 'bg-yellow-50/80',
+      border: 'border-yellow-300',
+      desc: 'Awaiting verification from the payment gateway.',
     },
     [PAYMENT_STATUS.CANCELLED]: {
       icon: AlertTriangle,
       title: 'Payment Cancelled',
-      color: 'text-slate-700',
-      bg: 'bg-slate-50',
-      border: 'border-slate-200',
+      color: 'text-[#09090B]',
+      bg: 'bg-[#F6F6F6]',
+      border: 'border-[#E5E7EB]',
       desc: 'The checkout session was cancelled before completion.',
     },
   };
@@ -46,7 +46,7 @@ export default function PaymentStatus({ status, verifiedByBackend = false }) {
         <Icon className="w-6 h-6" />
       </div>
       <h3 className={`text-lg font-extrabold ${current.color}`}>{current.title}</h3>
-      <p className="text-xs text-[#64748B] max-w-sm mx-auto">{current.desc}</p>
+      <p className="text-xs text-[#52525B] max-w-sm mx-auto">{current.desc}</p>
     </div>
   );
 }
