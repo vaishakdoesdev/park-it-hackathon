@@ -1,12 +1,12 @@
-# PARKLINK — Smart Miniature Parking Management System
+# PARKIT — Smart Miniature Parking Management System
 
-**PARKLINK** is an intelligent, camera-driven smart parking platform designed for real-time bay occupancy detection, live telemetry streaming, and automated contactless payments. Using high-resolution computer vision (OpenCV) coupled with an asynchronous FastAPI backend, SQLite database persistence, and native WebSocket feeds, PARKLINK delivers live bay occupancy status directly to responsive web dashboards and facilitates test-mode Stripe Checkout passes.
+**PARKIT** is an intelligent, camera-driven smart parking platform designed for real-time bay occupancy detection, live telemetry streaming, and automated contactless payments. Using high-resolution computer vision (OpenCV) coupled with an asynchronous FastAPI backend, SQLite database persistence, and native WebSocket feeds, PARKIT delivers live bay occupancy status directly to responsive web dashboards and facilitates test-mode Stripe Checkout passes.
 
 ---
 
 ## 1. Project Overview
 
-PARKLINK bridges physical camera hardware with modern cloud and web interfaces:
+PARKIT bridges physical camera hardware with modern cloud and web interfaces:
 - **Vision Layer**: Captures live video (e.g. via USB DroidCam / IP camera), evaluates calibrated polygon bays (`P1`, `P2`), and classifies occupancy into `EMPTY`, `OCCUPIED`, or `UNCERTAIN` states.
 - **Availability Engine**: Converts raw computer vision detections into aggregate metrics (available slots, occupied slots, occupancy rate) while tracking stream freshness and reliability (`LIVE` vs. `UNKNOWN`).
 - **Real-Time Streaming**: Native WebSockets broadcast occupancy changes and heartbeats to connected clients without frame spam.
@@ -37,7 +37,7 @@ PARKLINK bridges physical camera hardware with modern cloud and web interfaces:
                                           | USB / RTSP Stream
                                           v
 +---------------------------------------------------------------------------------+
-| PARKLINK Vision Layer                                                          |
+| PARKIT Vision Layer                                                          |
 |  - Camera Capture Thread (vision/camera.py)                                    |
 |  - Slot Calibration & Reference Management (vision/calibration.py)              |
 |  - Occupancy Evaluator & Difference Classifier (vision/occupancy.py)            |
@@ -55,7 +55,7 @@ PARKLINK bridges physical camera hardware with modern cloud and web interfaces:
                    |                              |
                    v                              v
       +------------------------+      +-------------------------+
-      | SQLite DB (parklink.db)|      | Stripe Gateway (TEST)   |
+      | SQLite DB (parkit.db)|      | Stripe Gateway (TEST)   |
       | - parking_lots         |      | - Checkout Sessions     |
       | - parking_slots        |      | - Webhooks (HMAC-SHA256)|
       | - availability_history |      +-------------------------+
@@ -124,7 +124,7 @@ D:\parkit/
 │   ├── config.json                         # Camera configuration (DroidCam URL)
 │   └── tests/                              # Computer vision test suite
 ├── .gitignore                              # Git exclusion rules (keys, DBs, cache)
-├── parklink.db                             # SQLite database file
+├── parkit.db                             # SQLite database file
 └── README.md                               # This documentation file
 ```
 
@@ -155,8 +155,8 @@ D:\parkit/
 Configuration is managed via `backend/.env`. A safe template is provided in `backend/.env.example`.
 
 ```env
-# PARKLINK Backend Environment Variables
-PROJECT_NAME="PARKLINK Smart Parking Backend"
+# PARKIT Backend Environment Variables
+PROJECT_NAME="PARKIT Smart Parking Backend"
 VERSION="0.1.0"
 DEBUG=False
 ENVIRONMENT="development"
@@ -169,7 +169,7 @@ PORT=8000
 BACKEND_CORS_ORIGINS=["*"]
 
 # Database Connection
-DATABASE_URL="sqlite:///./parklink.db"
+DATABASE_URL="sqlite:///./parkit.db"
 
 # Parking Slot Data Source
 PARKING_SLOTS_FILE="../vision/parking_slots.json"
@@ -211,7 +211,7 @@ Once started:
 
 ## 8. Camera Setup & Vision Pipeline
 
-PARKLINK is pre-configured to stream from a smartphone camera or webcam via OpenCV.
+PARKIT is pre-configured to stream from a smartphone camera or webcam via OpenCV.
 
 ### DroidCam Setup:
 1. Connect smartphone to PC via USB.
@@ -230,10 +230,10 @@ PARKLINK is pre-configured to stream from a smartphone camera or webcam via Open
 ## 9. Stripe TEST MODE & Webhook Instructions
 
 ### Test Mode Exclusivity
-PARKLINK operates **strictly in Stripe TEST MODE**. Any secret key starting with `sk_live_` is immediately rejected with an HTTP 400 error.
+PARKIT operates **strictly in Stripe TEST MODE**. Any secret key starting with `sk_live_` is immediately rejected with an HTTP 400 error.
 
 ### Local Webhook Forwarding with Stripe CLI:
-To forward real Stripe test webhooks to your local PARKLINK instance:
+To forward real Stripe test webhooks to your local PARKIT instance:
 1. Download and install the [Stripe CLI](https://stripe.com/docs/stripe-cli).
 2. Authenticate:
    ```powershell
@@ -326,7 +326,7 @@ python -m unittest discover -s vision/tests -v
 ## 13. Hackathon Demonstration Checklist
 
 - [x] Backend starts cleanly on port 8000 with zero warnings.
-- [x] Database schemas initialize idempotently (`parklink.db`).
+- [x] Database schemas initialize idempotently (`parkit.db`).
 - [x] Live dashboard renders at `http://127.0.0.1:8000/dashboard`.
 - [x] Real-time WebSocket connects immediately with status badge `LIVE`.
 - [x] Slot visualizer displays slots `P1` and `P2` matching live physical states.

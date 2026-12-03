@@ -294,7 +294,7 @@ class TestFrontendCompatibilityIntegration(unittest.TestCase):
         """14. POST /api/auth/google returns user profile and session token on verified token."""
         mock_verify.return_value = {
             "sub": "google_user_987654321",
-            "email": "driver.mysuru@parklink.io",
+            "email": "driver.mysuru@parkit.io",
             "name": "Mysuru Driver",
             "picture": "https://lh3.googleusercontent.com/a/sample_avatar.jpg",
         }
@@ -307,7 +307,7 @@ class TestFrontendCompatibilityIntegration(unittest.TestCase):
         data = resp.json()
         self.assertIn("token", data)
         self.assertEqual(data["user"]["id"], "google_user_987654321")
-        self.assertEqual(data["user"]["email"], "driver.mysuru@parklink.io")
+        self.assertEqual(data["user"]["email"], "driver.mysuru@parkit.io")
         self.assertEqual(data["user"]["name"], "Mysuru Driver")
         self.assertFalse(data["is_new_user"])
 

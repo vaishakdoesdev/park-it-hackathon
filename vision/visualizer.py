@@ -1,5 +1,5 @@
 """
-visualizer.py - Step 6: Live Occupancy Visualizer for PARKLINK.
+visualizer.py - Step 6: Live Occupancy Visualizer for PARKIT.
 
 Displays live parking occupancy results directly over the camera feed:
   - Colored parking-slot polygon outlines:
@@ -212,7 +212,7 @@ def render_statistics_panel(
     cv2.addWeighted(card_overlay, 0.82, frame, 0.18, 0, frame)
 
     # Header title
-    cv2.putText(frame, "PARKLINK LIVE MONITOR", (x + 15, y + 25), cv2.FONT_HERSHEY_SIMPLEX, 0.58, (0, 230, 255), 2, cv2.LINE_AA)
+    cv2.putText(frame, "PARKIT LIVE MONITOR", (x + 15, y + 25), cv2.FONT_HERSHEY_SIMPLEX, 0.58, (0, 230, 255), 2, cv2.LINE_AA)
 
     # Availability headline
     pct = stats["available_percentage"]
@@ -463,7 +463,7 @@ def run_live_visualizer(
         print("\n[CRITICAL] Failed to open camera stream for Live Visualizer.")
         return
 
-    window_name = "PARKLINK - Live Occupancy Visualizer (Step 6)"
+    window_name = "PARKIT - Live Occupancy Visualizer (Step 6)"
     cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
 
     slot_ids = [s["id"] for s in slots]
@@ -480,7 +480,7 @@ def run_live_visualizer(
     last_results: Dict[str, Dict[str, Any]] = {}
 
     print("=" * 65)
-    print("  PARKLINK Step 6: Live Occupancy Visualizer Running")
+    print("  PARKIT Step 6: Live Occupancy Visualizer Running")
     print(f"  Slots Loaded: {len(slots)} ({', '.join(slot_ids)})")
     print("  Visualizer Controls:")
     print("    [TAB] / [1-9] : Select a parking bay")

@@ -68,7 +68,7 @@ class PaymentService:
         if key.startswith("sk_live_"):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Live Stripe API keys are strictly prohibited. PARKLINK operates exclusively in TEST MODE (use sk_test_...).",
+                detail="Live Stripe API keys are strictly prohibited. PARKIT operates exclusively in TEST MODE (use sk_test_...).",
             )
 
     def create_checkout_session(
@@ -133,7 +133,7 @@ class PaymentService:
         internal_payment_id = f"PAY_{uuid.uuid4().hex[:12].upper()}"
 
         try:
-            line_item_name = f"PARKLINK Parking Session ({req.lot_id or 'General'})"
+            line_item_name = f"PARKIT Parking Session ({req.lot_id or 'General'})"
             session = stripe.checkout.Session.create(
                 line_items=[
                     {

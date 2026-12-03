@@ -1,5 +1,5 @@
 """
-models.py - SQLAlchemy ORM Models for PARKLINK (Step 5).
+models.py - SQLAlchemy ORM Models for PARKIT (Step 5).
 
 Entities:
   - ParkingLot: Represents a managed parking facility.
@@ -35,7 +35,7 @@ def utc_now() -> datetime:
 class ParkingLot(Base):
     """
     Parking facility model.
-    Stores metadata for each parking lot configured in PARKLINK.
+    Stores metadata for each parking lot configured in PARKIT.
     """
     __tablename__ = "parking_lots"
 

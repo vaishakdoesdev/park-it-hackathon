@@ -408,7 +408,7 @@ class TestStripePaymentIntegration(unittest.TestCase):
             amount_cents=2000,
             currency="usd",
             status="PENDING",
-            customer_email="test_user@parklink.com",
+            customer_email="test_user@parkit.com",
             lot_id="LOT_001",
             slot_id="P2",
             reservation_id=None,  # explicitly nullable until Step 9
@@ -426,7 +426,7 @@ class TestStripePaymentIntegration(unittest.TestCase):
         self.assertEqual(fetched.amount_cents, 2000)
         self.assertEqual(fetched.currency, "usd")
         self.assertEqual(fetched.status, "PENDING")
-        self.assertEqual(fetched.customer_email, "test_user@parklink.com")
+        self.assertEqual(fetched.customer_email, "test_user@parkit.com")
         self.assertIsNone(fetched.reservation_id)
         self.assertIn("PAY_DB_TEST", repr(fetched))
 
@@ -588,7 +588,7 @@ class TestStripePaymentIntegration(unittest.TestCase):
             amount_cents=500,
             currency="usd",
             status="COMPLETED",
-            customer_email="driver@parklink.com",
+            customer_email="driver@parkit.com",
             lot_id="LOT_001",
             slot_id="P1",
             reservation_id="RES_001",
@@ -608,7 +608,7 @@ class TestStripePaymentIntegration(unittest.TestCase):
         self.assertEqual(data["lot_id"], "LOT_001")
         self.assertEqual(data["slot_id"], "P1")
         self.assertEqual(data["reservation_id"], "RES_001")
-        self.assertEqual(data["customer_email"], "driver@parklink.com")
+        self.assertEqual(data["customer_email"], "driver@parkit.com")
 
         # Retrieve by Stripe session ID
         resp2 = self.client.get("/api/payments/cs_test_retrieve_01")
@@ -624,7 +624,7 @@ class TestStripePaymentIntegration(unittest.TestCase):
             amount_cents=500,
             currency="usd",
             status="COMPLETED",
-            customer_email="alice@parklink.com",
+            customer_email="alice@parkit.com",
             created_at=utc_now(),
         )
         self.db.add(p)
@@ -649,7 +649,7 @@ class TestStripePaymentIntegration(unittest.TestCase):
         # 3. Matching email header succeeds with 200
         resp_200 = self.client.get(
             "/api/payments/PAY_AUTH_TEST",
-            headers={"x-customer-email": "alice@parklink.com"},
+            headers={"x-customer-email": "alice@parkit.com"},
         )
         self.assertEqual(resp_200.status_code, 200)
         self.assertEqual(resp_200.json()["payment_id"], "PAY_AUTH_TEST")

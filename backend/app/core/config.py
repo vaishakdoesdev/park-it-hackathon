@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     """Application settings schema with default values and type validation."""
     
     # Project Info
-    PROJECT_NAME: str = "PARKLINK Smart Parking Backend"
+    PROJECT_NAME: str = "PARKIT Smart Parking Backend"
     VERSION: str = "0.1.0"
     API_V1_STR: str = "/api/v1"
     DEBUG: bool = False
@@ -38,7 +38,7 @@ class Settings(BaseSettings):
     BACKEND_CORS_ORIGINS: List[str] = ["*"]
 
     # Database Foundation (SQLite & SQLAlchemy ready for Step 5)
-    DATABASE_URL: str = f"sqlite:///{(BACKEND_DIR / 'parklink.db').as_posix()}"
+    DATABASE_URL: str = f"sqlite:///{(BACKEND_DIR / 'parkit.db').as_posix()}"
 
     # Parking Slot Data Source & Default Lot Settings
     PARKING_SLOTS_FILE: Path = BACKEND_DIR.parent / "vision" / "parking_slots.json"
@@ -56,7 +56,7 @@ class Settings(BaseSettings):
     # Default Lot Geolocation Metadata
     DEFAULT_LOT_LATITUDE: Optional[float] = 12.3015
     DEFAULT_LOT_LONGITUDE: Optional[float] = 76.6410
-    DEFAULT_LOT_ADDRESS: Optional[str] = "PARKLINK Hardware Node 1, JLB Road, Chamarajapuram, Mysuru, Karnataka 570005"
+    DEFAULT_LOT_ADDRESS: Optional[str] = "PARKIT Hardware Node 1, JLB Road, Chamarajapuram, Mysuru, Karnataka 570005"
 
     # Google OAuth Settings
     GOOGLE_CLIENT_ID: Optional[str] = None

@@ -1,7 +1,7 @@
 """
 logging.py - Centralized Logging Configuration.
 
-Sets up structured, clean console logging for the PARKLINK backend service.
+Sets up structured, clean console logging for the PARKIT backend service.
 """
 
 import logging
@@ -24,7 +24,7 @@ def setup_logging(level: Optional[str] = "INFO") -> logging.Logger:
         force=True,
     )
 
-    logger = logging.getLogger("parklink.backend")
+    logger = logging.getLogger("parkit.backend")
     logger.setLevel(numeric_level)
     return logger
 

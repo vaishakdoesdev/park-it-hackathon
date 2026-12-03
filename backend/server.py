@@ -1,8 +1,8 @@
 """
-server.py - FastAPI Backend Service for PARKLINK.
+server.py - FastAPI Backend Service for PARKIT.
 
 Implements detection ingestion, parking lot live status, slot status,
-and health endpoints according to Section 8 of the PARKLINK Project Requirements.
+and health endpoints according to Section 8 of the PARKIT Project Requirements.
 """
 
 import logging
@@ -15,10 +15,10 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 # Configure logging
 logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(asctime)s - %(name)s - %(message)s")
-logger = logging.getLogger("parklink.backend")
+logger = logging.getLogger("parkit.backend")
 
 app = FastAPI(
-    title="PARKLINK Smart Parking Backend",
+    title="PARKIT Smart Parking Backend",
     version="1.0.0",
     description="Real-time computer vision detection ingestion and parking lot management API.",
 )
@@ -146,7 +146,7 @@ store = StateStore()
 def root_info():
     """Service metadata and registered API endpoints."""
     return {
-        "service": "PARKLINK Smart Parking Backend",
+        "service": "PARKIT Smart Parking Backend",
         "status": "online",
         "version": "1.0.0",
         "endpoints": {
@@ -165,7 +165,7 @@ def system_health():
     """Health check endpoint for vision client and monitoring probes."""
     return {
         "status": "healthy",
-        "service": "parklink-backend",
+        "service": "parkit-backend",
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "active_lots": len(store.latest_status),
     }
@@ -242,5 +242,5 @@ def get_slot_status(slot_id: str, location_id: Optional[str] = None):
 
 if __name__ == "__main__":
     import uvicorn
-    print("\nStarting PARKLINK FastAPI Backend Server on http://127.0.0.1:8000 ...")
+    print("\nStarting PARKIT FastAPI Backend Server on http://127.0.0.1:8000 ...")
     uvicorn.run("backend.server:app", host="127.0.0.1", port=8000, reload=False)

@@ -1,7 +1,7 @@
 """
 main.py - Backend Entry Point.
 
-Run this script to launch the PARKLINK FastAPI backend server:
+Run this script to launch the PARKIT FastAPI backend server:
     python backend/main.py
 """
 

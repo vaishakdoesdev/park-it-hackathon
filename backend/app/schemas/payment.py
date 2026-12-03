@@ -47,7 +47,7 @@ class CreateCheckoutSessionResponse(BaseModel):
     session_id: str = Field(..., description="Stripe Checkout session ID (cs_test_...)")
     sessionId: Optional[str] = Field(None, description="CamelCase alias for frontend")
     checkout_url: str = Field(..., description="Stripe hosted checkout redirect URL")
-    payment_id: str = Field(..., description="Internal PARKLINK payment reference (PAY_...)")
+    payment_id: str = Field(..., description="Internal PARKIT payment reference (PAY_...)")
     amount: float = Field(..., description="Payment amount in decimal currency units")
     currency: str = Field(..., description="ISO currency code")
     status: str = Field(..., description="Initial payment record status (PENDING)")

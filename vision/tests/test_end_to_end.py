@@ -1,5 +1,5 @@
 """
-test_end_to_end.py - End-to-End Testing Suite for PARKLINK Step 7.
+test_end_to_end.py - End-to-End Testing Suite for PARKIT Step 7.
 
 Validates the full pipeline from OpenCV slot detection -> JSON payload generation ->
 FastAPI backend ingestion -> HTTP responses -> disconnections and recovery.

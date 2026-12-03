@@ -63,7 +63,7 @@ def verify_google_credential(payload: GoogleAuthRequest) -> GoogleAuthResponse:
             picture=id_info.get("picture"),
         )
 
-        session_token = f"parklink_gis_{uuid.uuid4().hex}"
+        session_token = f"parkit_gis_{uuid.uuid4().hex}"
         logger.info("Successfully verified Google ID token for user: %s (%s)", user_profile.id, user_profile.email)
 
         return GoogleAuthResponse(

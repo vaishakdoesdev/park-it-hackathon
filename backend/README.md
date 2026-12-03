@@ -1,6 +1,6 @@
-# PARKLINK — Backend Service (Steps 1 to 9 - Hackathon Demo Ready)
+# PARKIT — Backend Service (Steps 1 to 9 - Hackathon Demo Ready)
 
-This directory contains the modular **FastAPI** backend service for the **PARKLINK** smart parking management system, including real-time WebSocket communication and live web dashboard.
+This directory contains the modular **FastAPI** backend service for the **PARKIT** smart parking management system, including real-time WebSocket communication and live web dashboard.
 
 > **Note on Step 7 (Google Maps Removal)**:
 > In accordance with project architecture requirements, all Google Maps API dependencies, Google Cloud credentials, and third-party map keys have been completely removed. The system is 100% self-contained and operates without external map services or billing configuration. Location and discovery functionality are managed independently by the frontend team.
@@ -66,8 +66,8 @@ pip install -r backend/requirements.txt
 Configuration is managed through `backend/.env`. A template is provided in `backend/.env.example`:
 
 ```env
-# PARKLINK Backend Environment Variables
-PROJECT_NAME="PARKLINK Smart Parking Backend"
+# PARKIT Backend Environment Variables
+PROJECT_NAME="PARKIT Smart Parking Backend"
 VERSION="0.1.0"
 DEBUG=True
 ENVIRONMENT="development"
@@ -80,7 +80,7 @@ PORT=8000
 BACKEND_CORS_ORIGINS=["*"]
 
 # Database Connection (SQLite foundation for Step 2)
-DATABASE_URL="sqlite:///./parklink.db"
+DATABASE_URL="sqlite:///./parkit.db"
 ```
 
 ---
@@ -116,7 +116,7 @@ curl http://127.0.0.1:8000/api/health
 ```json
 {
   "status": "healthy",
-  "service": "parklink-backend",
+  "service": "parkit-backend",
   "version": "0.1.0",
   "environment": "development",
   "timestamp": "2026-11-06T13:28:48.371000Z"
@@ -290,7 +290,7 @@ curl http://127.0.0.1:8000/api/health
   "connection": true,
   "tables_initialized": true,
   "migration_status": "up-to-date",
-  "database_target": "sqlite:///./parklink.db"
+  "database_target": "sqlite:///./parkit.db"
 }
 ```
 
@@ -383,7 +383,7 @@ All uncaught exceptions and HTTP errors return uniform JSON responses:
 
 ## 6. Step 6: Real-Time Updates & WebSocket Dashboard
 
-PARKLINK includes native WebSocket streaming that broadcasts live occupancy updates to web dashboards without frame-rate spam or manual polling.
+PARKIT includes native WebSocket streaming that broadcasts live occupancy updates to web dashboards without frame-rate spam or manual polling.
 
 ### WebSocket Endpoint
 - **URL**: `ws://127.0.0.1:8000/ws/parking/{lot_id}`
@@ -400,7 +400,7 @@ PARKLINK includes native WebSocket streaming that broadcasts live occupancy upda
 
 ## 7. Step 7: Removal of Google Maps Dependency
 
-All Google Maps JavaScript API loading scripts, browser API key requirements (`GOOGLE_MAPS_API_KEY`), and Google Cloud billing dependencies have been completely removed from PARKLINK.
+All Google Maps JavaScript API loading scripts, browser API key requirements (`GOOGLE_MAPS_API_KEY`), and Google Cloud billing dependencies have been completely removed from PARKIT.
 
 - **Zero External Dependencies**: The backend requires no external map credentials, credit card accounts, or third-party cloud services.
 - **Frontend Independence**: Location discovery is handled separately by the frontend team, preserving the clean separation of concerns.
@@ -410,7 +410,7 @@ All Google Maps JavaScript API loading scripts, browser API key requirements (`G
 
 ## 8. Step 8: Stripe Test Payment Integration
 
-PARKLINK integrates **Stripe Checkout** in **TEST MODE ONLY** for secure parking pass and slot reservation payments.
+PARKIT integrates **Stripe Checkout** in **TEST MODE ONLY** for secure parking pass and slot reservation payments.
 
 ### Security & Test Mode Principles
 - **Test Mode Exclusivity**: Rejects any live Stripe key (`sk_live_...`) with an HTTP 400 error. Only `sk_test_...` and `pk_test_...` keys are permitted.
@@ -448,7 +448,7 @@ To test Stripe webhooks locally during development:
    ```powershell
    stripe login
    ```
-3. Forward webhook events to the PARKLINK endpoint:
+3. Forward webhook events to the PARKIT endpoint:
    ```powershell
    stripe listen --forward-to localhost:8000/api/payments/webhook
    ```

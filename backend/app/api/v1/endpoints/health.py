@@ -25,7 +25,7 @@ def get_health() -> Dict[str, Any]:
     """
     return {
         "status": "healthy",
-        "service": "parklink-backend",
+        "service": "parkit-backend",
         "version": settings.VERSION,
         "environment": settings.ENVIRONMENT,
         "timestamp": datetime.now(timezone.utc).isoformat(),

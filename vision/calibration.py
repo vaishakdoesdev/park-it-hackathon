@@ -1,5 +1,5 @@
 """
-calibration.py - Parking slot calibration and management module for PARKLINK.
+calibration.py - Parking slot calibration and management module for PARKIT.
 
 Supports persistent calibration with 4 primary workflows:
   1. Continue with Existing Calibration (live view of configured slots)
@@ -315,7 +315,7 @@ def draw_slot_overlays(
     cv2.addWeighted(display[:80, :], 0.85, hud_bg, 0.15, 0, display[:80, :])
 
     # Header text
-    mode_str = f"PARKLINK CALIBRATION - {mode_banner}" if mode_banner else "PARKLINK CALIBRATION"
+    mode_str = f"PARKIT CALIBRATION - {mode_banner}" if mode_banner else "PARKIT CALIBRATION"
     cv2.putText(display, mode_str, (15, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 255, 255), 2, cv2.LINE_AA)
 
     # Status / instructions
@@ -456,7 +456,7 @@ def run_calibration_gui(
         return False
 
     session = CalibrationSession(mode=mode, slots=existing_slots, slot_to_edit=slot_to_edit)
-    window_name = f"PARKLINK - Calibration ({mode})"
+    window_name = f"PARKIT - Calibration ({mode})"
     cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
 
     def mouse_callback(event, x, y, flags, param):
@@ -583,7 +583,7 @@ def run_calibration_menu() -> None:
         slot_ids = [s["id"] for s in existing_slots]
 
         print("\n" + "=" * 62)
-        print("       PARKLINK - Parking Slot Calibration Management")
+        print("       PARKIT - Parking Slot Calibration Management")
         print("=" * 62)
         if existing_slots:
             print(f"  Current Calibration : {len(existing_slots)} slot(s) configured")
@@ -660,7 +660,7 @@ def run_calibration_menu() -> None:
             run_live_visualizer()
 
         elif choice == "6":
-            print("\nExiting PARKLINK. Goodbye!\n")
+            print("\nExiting PARKIT. Goodbye!\n")
             break
 
         else:

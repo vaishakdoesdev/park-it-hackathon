@@ -1,4 +1,4 @@
-# PARKit / PARKLINK — Features
+# PARKit / PARKIT — Features
 
 ## 1. Driver App (Web & PWA)
 

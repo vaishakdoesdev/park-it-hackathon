@@ -1,5 +1,5 @@
 """
-PARKLINK Backend Application Package.
+PARKIT Backend Application Package.
 """
 
 from backend.app.main import app

@@ -100,7 +100,7 @@ All camera settings are centralized in `vision/config.json`:
 
 ## 4. Calibration Management & Running
 
-You can launch the **PARKLINK Calibration Management Menu** using:
+You can launch the **PARKIT Calibration Management Menu** using:
 
 ```powershell
 # From project root
@@ -194,9 +194,9 @@ All calibration data is stored in `vision/parking_slots.json`:
 
 ## 8. Step 7: FastAPI Backend Integration & Live Visualizer
 
-PARKLINK Step 7 connects the computer vision system with a FastAPI backend server in real-time.
+PARKIT Step 7 connects the computer vision system with a FastAPI backend server in real-time.
 
-### Running the Complete PARKLINK System
+### Running the Complete PARKIT System
 
 #### Step 1: Start the FastAPI Backend Server
 In a terminal, run:

@@ -1,5 +1,5 @@
 """
-schemas.py - Data schemas and payload validation for PARKLINK Step 7.
+schemas.py - Data schemas and payload validation for PARKIT Step 7.
 
 Generates and validates structured JSON payloads containing real-time
 parking occupancy information for transmission to the FastAPI backend.

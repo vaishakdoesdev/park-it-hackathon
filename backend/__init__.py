@@ -1,3 +1,3 @@
 """
-backend package for PARKLINK.
+backend package for PARKIT.
 """

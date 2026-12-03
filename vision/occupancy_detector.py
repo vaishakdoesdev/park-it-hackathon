@@ -475,7 +475,7 @@ def draw_occupancy_frame(
     cv2.addWeighted(display[:85, :], 0.88, hud_bg, 0.12, 0, display[:85, :])
 
     # Header line: Summary counts
-    status_str = f"PARKLINK OCCUPANCY  |  Total: {len(slots)}  "
+    status_str = f"PARKIT OCCUPANCY  |  Total: {len(slots)}  "
     status_str += f"[EMPTY: {counts['EMPTY']}]  [OCCUPIED: {counts['OCCUPIED']}]  [UNCERTAIN: {counts['UNCERTAIN']}]"
     if is_paused:
         status_str += "  ** PAUSED **"
@@ -560,7 +560,7 @@ def run_occupancy_detector(
         print("  To capture: Select a slot with [TAB] and press [E] while slot is empty.")
         print("!" * 65 + "\n")
 
-    window_title = "PARKLINK - Live Occupancy Detection (OpenCV)"
+    window_title = "PARKIT - Live Occupancy Detection (OpenCV)"
     cv2.namedWindow(window_title, cv2.WINDOW_NORMAL)
 
     # State tracking variables
@@ -574,7 +574,7 @@ def run_occupancy_detector(
     last_results: Dict[str, Dict[str, Any]] = {}
 
     print("=" * 65)
-    print("  PARKLINK Live Occupancy Detection Active")
+    print("  PARKIT Live Occupancy Detection Active")
     print("  Controls:")
     print("    [TAB] / [1-9] : Select parking slot")
     print("    [E]           : Capture empty-state reference for selected slot")

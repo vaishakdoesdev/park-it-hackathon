@@ -97,7 +97,7 @@ def create_application() -> FastAPI:
         docs_url=settings.DOCS_URL,
         redoc_url=settings.REDOC_URL,
         description=(
-            "PARKLINK Smart Parking Management System — Backend Foundation API.\n\n"
+            "PARKIT Smart Parking Management System — Backend Foundation API.\n\n"
             "Provides health diagnostics, modular routing, and CORS support for web dashboards."
         ),
         lifespan=lifespan,

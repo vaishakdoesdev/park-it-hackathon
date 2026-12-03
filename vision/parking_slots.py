@@ -1,5 +1,5 @@
 """
-parking_slots.py - Parking slot data structures and file utilities for PARKLINK.
+parking_slots.py - Parking slot data structures and file utilities for PARKIT.
 
 Provides functions to load, validate, format, and save parking slot definitions
 for the computer vision pipeline.

@@ -1,5 +1,5 @@
 """
-backend_client.py - Non-blocking HTTP Communication Client for PARKLINK Step 7.
+backend_client.py - Non-blocking HTTP Communication Client for PARKIT Step 7.
 
 Maintains asynchronous, background communication with the FastAPI backend:
   - Transmits structured occupancy JSON payloads without blocking OpenCV capture/render loops.
@@ -27,13 +27,13 @@ except ImportError:
     from vision.schemas import DetectionPayload, build_detection_payload, validate_payload_dict
     from vision.camera import load_config
 
-logger = logging.getLogger("parklink.client")
+logger = logging.getLogger("parkit.client")
 
 
 class BackendClient:
     """
     Non-blocking, thread-safe client for transmitting parking occupancy
-    data to the PARKLINK FastAPI backend.
+    data to the PARKIT FastAPI backend.
     """
 
     def __init__(
@@ -48,7 +48,7 @@ class BackendClient:
         config = load_config(config_path)
 
         # 1. Base URL: env var > argument > config.json > default
-        env_url = os.environ.get("PARKLINK_BACKEND_URL")
+        env_url = os.environ.get("PARKIT_BACKEND_URL")
         self.base_url = (
             env_url
             or base_url
@@ -58,13 +58,13 @@ class BackendClient:
 
         # 2. Lot & Camera identifiers
         self.parking_lot_id = (
-            os.environ.get("PARKLINK_LOT_ID")
+            os.environ.get("PARKIT_LOT_ID")
             or parking_lot_id
             or config.get("parking_lot_id")
             or "LOT_001"
         )
         self.camera_id = (
-            os.environ.get("PARKLINK_CAMERA_ID")
+            os.environ.get("PARKIT_CAMERA_ID")
             or camera_id
             or config.get("camera_id")
             or "CAM_01"
@@ -77,12 +77,12 @@ class BackendClient:
 
         # Detection endpoints
         self.ingest_endpoint = (
-            os.environ.get("PARKLINK_INGEST_ENDPOINT")
+            os.environ.get("PARKIT_INGEST_ENDPOINT")
             or config.get("ingest_endpoint")
             or f"{self.base_url}/api/detections"
         )
         self.health_endpoint = (
-            os.environ.get("PARKLINK_HEALTH_ENDPOINT")
+            os.environ.get("PARKIT_HEALTH_ENDPOINT")
             or config.get("health_endpoint")
             or f"{self.base_url}/api/system/health"
         )
@@ -115,7 +115,7 @@ class BackendClient:
         self._thread = threading.Thread(
             target=self._worker_loop,
             daemon=True,
-            name="ParklinkBackendWorker",
+            name="ParkitBackendWorker",
         )
         self._thread.start()
         logger.info(
@@ -248,7 +248,7 @@ class BackendClient:
                 self.total_transmissions += 1
 
                 if was_disconnected:
-                    logger.info("Connection established with PARKLINK backend at %s", self.base_url)
+                    logger.info("Connection established with PARKIT backend at %s", self.base_url)
 
                 return True
             else:

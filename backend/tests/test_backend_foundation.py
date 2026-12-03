@@ -35,7 +35,7 @@ class TestBackendFoundation(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertEqual(data["status"], "healthy")
-        self.assertEqual(data["service"], "parklink-backend")
+        self.assertEqual(data["service"], "parkit-backend")
         self.assertIn("version", data)
         self.assertIn("timestamp", data)
         self.assertIn("environment", data)

@@ -1,3 +1,3 @@
 """
-API package for PARKLINK.
+API package for PARKIT.
 """

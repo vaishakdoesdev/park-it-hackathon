@@ -129,7 +129,7 @@ class VisionService:
             self._worker_thread = threading.Thread(
                 target=self._worker_loop,
                 daemon=True,
-                name="ParklinkVisionWorker",
+                name="ParkitVisionWorker",
             )
             self._worker_thread.start()
             logger.info("Vision processing worker started in background thread.")
