@@ -1,0 +1,12 @@
+{
+  "camera_source": 0,
+  "stream_url": "http://127.0.0.1:4747/video",
+  "frame_width": 720,
+  "frame_height": 1280,
+  "window_title": "parkit - Camera Preview (DroidCam USB)",
+  "backend_url": "http://127.0.0.1:8000",
+  "parking_lot_id": "LOT_001",
+  "camera_id": "CAM_01",
+  "backend_enabled": true,
+  "backend_heartbeat_seconds": 5.0
+}

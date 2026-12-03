@@ -1,0 +1,10 @@
+{
+  "diff_threshold": 25,
+  "empty_threshold": 0.10,
+  "occupied_threshold": 0.25,
+  "blur_threshold": 25.0,
+  "temporal_window_size": 10,
+  "temporal_stability_ratio": 0.7,
+  "ambient_light_compensation": true,
+  "references_dir": "references"
+}
