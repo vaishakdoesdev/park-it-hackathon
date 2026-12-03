@@ -11,15 +11,18 @@ export default function RegisterSpotPage({ onCancel, isStandaloneFlow = true }) 
   const [googleMapsUrl, setGoogleMapsUrl] = useState('');
   const [totalSpots, setTotalSpots] = useState('');
   const [photos, setPhotos] = useState([]);
+  const [rawFiles, setRawFiles] = useState([]);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const handlePhotoUpload = async (e) => {
     setError('');
+    const selected = Array.from(e.target.files || []);
     try {
       const added = await readFilesAsDataUrls(e.target.files);
       if (added.length > 0) {
         setPhotos((prev) => [...prev, ...added]);
+        setRawFiles((prev) => [...prev, ...selected]);
       }
     } catch {
       setError('Could not read one or more selected images. Please try again.');
@@ -29,10 +32,14 @@ export default function RegisterSpotPage({ onCancel, isStandaloneFlow = true }) 
   };
 
   const handleRemovePhoto = (photoId) => {
+    const idx = photos.findIndex((p) => p.id === photoId);
     setPhotos((prev) => prev.filter((p) => p.id !== photoId));
+    if (idx >= 0) {
+      setRawFiles((prev) => prev.filter((_, i) => i !== idx));
+    }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
@@ -61,15 +68,18 @@ export default function RegisterSpotPage({ onCancel, isStandaloneFlow = true }) 
 
     setSubmitting(true);
     try {
-      registerLocation({
+      await registerLocation({
         name,
         address,
         googleMapsUrl,
         totalSpots: total,
         availableSpots: total,
         photos,
+        rawFiles,
       });
       if (onCancel) onCancel();
+    } catch (err) {
+      setError(err.message || 'Failed to register parking location.');
     } finally {
       setSubmitting(false);
     }

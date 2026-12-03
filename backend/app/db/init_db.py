@@ -57,6 +57,8 @@ def init_db(db: Session, engine_instance: Optional[Engine] = None) -> None:
             if slot_columns:
                 if "display_name" not in slot_columns:
                     conn.execute(text("ALTER TABLE parking_slots ADD COLUMN display_name VARCHAR(50);"))
+                if "booking_state" not in slot_columns:
+                    conn.execute(text("ALTER TABLE parking_slots ADD COLUMN booking_state VARCHAR(20) NOT NULL DEFAULT 'open';"))
                 if "detection_source" not in slot_columns:
                     conn.execute(text("ALTER TABLE parking_slots ADD COLUMN detection_source VARCHAR(20) NOT NULL DEFAULT 'automatic';"))
                 if "confidence" not in slot_columns:

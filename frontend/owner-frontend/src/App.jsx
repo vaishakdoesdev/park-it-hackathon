@@ -10,7 +10,7 @@ import LocationDetailsPage from './pages/LocationDetailsPage';
 import TransactionHistoryPage from './pages/TransactionHistoryPage';
 
 function OwnerPortalShell() {
-  const { isAuthenticated, needsRegistration } = useOwner();
+  const { isAuthenticated, loadingSession, needsRegistration, dashboardError, refreshDashboard } = useOwner();
   const [activePage, setActivePage] = useState('home'); // 'home' | 'locations' | 'history'
 
   // Reset to home whenever a user logs in
@@ -19,6 +19,14 @@ function OwnerPortalShell() {
       setActivePage('home');
     }
   }, [isAuthenticated, needsRegistration]);
+
+  if (loadingSession) {
+    return (
+      <div className="min-h-screen bg-paper dark:bg-midnight flex items-center justify-center text-sm text-textSoft dark:text-darkTextSoft">
+        Checking admin session…
+      </div>
+    );
+  }
 
   // Step 1: Login
   if (!isAuthenticated) {
@@ -59,6 +67,18 @@ function OwnerPortalShell() {
         />
 
         <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          {dashboardError && (
+            <div className="mb-4 p-3 rounded-xl bg-error-fill border border-error/40 text-xs font-medium text-error flex items-center justify-between gap-3">
+              <span>{dashboardError}</span>
+              <button
+                type="button"
+                onClick={refreshDashboard}
+                className="px-3 py-1 rounded-button bg-white/80 text-midnight font-semibold hover:bg-white"
+              >
+                Retry
+              </button>
+            </div>
+          )}
           {activePage === 'home' && <HomePage />}
           {activePage === 'locations' && <LocationDetailsPage />}
           {activePage === 'history' && <TransactionHistoryPage />}

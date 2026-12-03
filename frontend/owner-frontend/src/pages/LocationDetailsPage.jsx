@@ -15,6 +15,8 @@ export default function LocationDetailsPage() {
     googleMapsUrl: '',
     totalSpots: '',
     photos: [],
+    newFiles: [],
+    removedPhotoIds: [],
   });
   const [error, setError] = useState('');
 
@@ -28,6 +30,8 @@ export default function LocationDetailsPage() {
       googleMapsUrl: loc.googleMapsUrl || '',
       totalSpots: String(loc.totalSpots ?? ''),
       photos: Array.isArray(loc.photos) ? [...loc.photos] : [],
+      newFiles: [],
+      removedPhotoIds: [],
     });
   };
 
@@ -38,10 +42,15 @@ export default function LocationDetailsPage() {
 
   const handleAddPhotos = async (e) => {
     setError('');
+    const selected = Array.from(e.target.files || []);
     try {
       const added = await readFilesAsDataUrls(e.target.files);
       if (added.length > 0) {
-        setFormState((prev) => ({ ...prev, photos: [...prev.photos, ...added] }));
+        setFormState((prev) => ({
+          ...prev,
+          photos: [...prev.photos, ...added],
+          newFiles: [...prev.newFiles, ...selected],
+        }));
       }
     } catch {
       setError('Could not read one or more selected images.');
@@ -71,10 +80,13 @@ export default function LocationDetailsPage() {
     setFormState((prev) => ({
       ...prev,
       photos: prev.photos.filter((p) => p.id !== photoId),
+      removedPhotoIds: String(photoId).startsWith('PHT_')
+        ? [...prev.removedPhotoIds, photoId]
+        : prev.removedPhotoIds,
     }));
   };
 
-  const handleSaveEdit = (e) => {
+  const handleSaveEdit = async (e) => {
     e.preventDefault();
     setError('');
 
@@ -97,12 +109,16 @@ export default function LocationDetailsPage() {
       return;
     }
 
-    updateRegisteredLocation(editingId, {
-      ...formState,
-      totalSpots: total,
-      availableSpots: total,
-    });
-    setEditingId(null);
+    try {
+      await updateRegisteredLocation(editingId, {
+        ...formState,
+        totalSpots: total,
+        availableSpots: total,
+      });
+      setEditingId(null);
+    } catch (err) {
+      setError(err.message || 'Failed to update location details.');
+    }
   };
 
   if (isAddingNew) {

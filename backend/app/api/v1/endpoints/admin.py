@@ -27,6 +27,7 @@ from backend.app.schemas.admin import (
     LocationUpdateRequest,
     NotificationActionRequest,
     SlotConfirmRequest,
+    SpaceControlRequest,
 )
 from backend.app.services.admin_service import admin_service
 from backend.app.services.vision_service import vision_service
@@ -185,6 +186,15 @@ def get_location_photo(
     return FileResponse(rec.file_path, media_type=rec.content_type, filename=rec.filename)
 
 
+@router.delete("/location/photos/{photo_id}", summary="Delete Uploaded Parking Photo")
+def delete_location_photo(
+    photo_id: str,
+    _: Dict[str, Any] = Depends(require_admin_session),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    return admin_service.delete_location_photo(db, photo_id)
+
+
 # ------------------------------------------------------------------
 # 3. Dashboard Summary & Live Camera Feed
 # ------------------------------------------------------------------
@@ -207,6 +217,27 @@ def get_camera_frame(_: Dict[str, Any] = Depends(require_admin_session)):
             detail="Camera feed is currently unavailable or no frame has been captured yet.",
         )
     return Response(content=frame_bytes, media_type="image/jpeg")
+
+
+@router.post("/camera/start", summary="Initialize Vision Camera Worker")
+def start_admin_camera(
+    _: Dict[str, Any] = Depends(require_admin_session),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Start the existing VisionService camera worker if not already running."""
+    if vision_service.is_worker_running:
+        return {"started": True, "already_running": True, "message": "Camera worker is already running."}
+    ok, msg = vision_service.start_worker()
+    if not ok:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=msg)
+    admin_service.record_activity(
+        db,
+        activity_type="CAMERA_STARTED",
+        description="Admin initialized the live camera worker.",
+        actor="admin",
+    )
+    db.commit()
+    return {"started": True, "already_running": False, "message": msg}
 
 
 @router.get("/camera/stream", summary="Live MJPEG Camera Stream")
@@ -256,6 +287,17 @@ def confirm_parking_space(
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     return admin_service.confirm_slot_status(db, slot_id, payload.decision, lot_id=lot_id)
+
+
+@router.patch("/spaces/{slot_id}/controls", summary="Update Space Booking Control (Stop/Resume/Reserve/Release)")
+def update_space_control(
+    slot_id: str,
+    payload: SpaceControlRequest,
+    lot_id: Optional[str] = Query(None),
+    _: Dict[str, Any] = Depends(require_admin_session),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    return admin_service.update_space_control(db, slot_id, payload.action, lot_id=lot_id)
 
 
 @router.get("/notifications", summary="List Uncertainty Notifications")
@@ -333,6 +375,11 @@ def list_transactions(
     payment_status: Optional[str] = Query(None),
     start_date: Optional[date] = Query(None),
     end_date: Optional[date] = Query(None),
+    date_from: Optional[date] = Query(None),
+    date_to: Optional[date] = Query(None),
+    search: Optional[str] = Query(None),
+    space_id: Optional[str] = Query(None),
+    month: Optional[str] = Query(None),
     lot_id: Optional[str] = Query(None),
     _: Dict[str, Any] = Depends(require_admin_session),
     db: Session = Depends(get_db),
@@ -343,8 +390,11 @@ def list_transactions(
         page_size=page_size,
         sort_order=sort_order,
         payment_status=payment_status,
-        start_date=start_date,
-        end_date=end_date,
+        start_date=start_date or date_from,
+        end_date=end_date or date_to,
+        search=search,
+        space_id=space_id,
+        month=month,
         lot_id=lot_id,
     )
 
@@ -361,12 +411,19 @@ def get_transaction(
 @router.get("/earnings/monthly", summary="Get Monthly Earnings Summary")
 def get_monthly_earnings(
     year: Optional[int] = Query(None, ge=2020, le=2100),
-    month: Optional[int] = Query(None, ge=1, le=12),
+    month: Optional[str] = Query(None),
     lot_id: Optional[str] = Query(None),
     _: Dict[str, Any] = Depends(require_admin_session),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
-    return admin_service.get_monthly_earnings(db, year=year, month=month, lot_id=lot_id)
+    month_int: Optional[int] = None
+    month_str: Optional[str] = None
+    if month:
+        if "-" in month:
+            month_str = month
+        elif month.isdigit():
+            month_int = int(month)
+    return admin_service.get_monthly_earnings(db, year=year, month=month_int, month_str=month_str, lot_id=lot_id)
 
 
 # ------------------------------------------------------------------

@@ -54,6 +54,10 @@ class SlotConfirmRequest(BaseModel):
     decision: str = Field(..., description="EMPTY or OCCUPIED")
 
 
+class SpaceControlRequest(BaseModel):
+    action: str = Field(..., description="stop_bookings, resume_bookings, reserve, or release")
+
+
 class NotificationActionRequest(BaseModel):
     action: str = Field(..., description="EMPTY, OCCUPIED, or CHECK_CAMERA_FEED")
 

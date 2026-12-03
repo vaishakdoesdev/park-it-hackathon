@@ -3,34 +3,7 @@ import { ownerApi } from '../services/ownerApi';
 
 const OwnerContext = createContext(null);
 
-function getOwnerLocationsStorageKey(email) {
-  if (!email) return null;
-  return `parkit_owner_locations_${email.trim().toLowerCase()}`;
-}
-
-function loadOwnerLocations(email) {
-  const key = getOwnerLocationsStorageKey(email);
-  if (!key) return [];
-  try {
-    const raw = localStorage.getItem(key);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveOwnerLocations(email, locations) {
-  const key = getOwnerLocationsStorageKey(email);
-  if (!key) return;
-  localStorage.setItem(key, JSON.stringify(locations));
-}
-
-/**
- * Normalize backend slot records so physical occupancy (camera) and
- * booking availability (open / stopped / reserved / booked) stay separate.
- */
-function normalizeSpace(raw, lotSlotMeta = {}) {
+function normalizeSpace(raw) {
   const id = raw.slot_id || raw.space_id || raw.id;
   const rawOccupancy = (raw.physical_occupancy || raw.occupancy_status || raw.status || 'UNKNOWN').toUpperCase();
 
@@ -40,76 +13,73 @@ function normalizeSpace(raw, lotSlotMeta = {}) {
   else if (rawOccupancy === 'EMPTY' || rawOccupancy === 'AVAILABLE' || rawOccupancy === 'GREEN') physicalStatus = 'available';
   else if (rawOccupancy === 'UNKNOWN') physicalStatus = 'unknown';
 
-  let bookingState = 'open';
-  if (raw.booking_state) {
-    bookingState = raw.booking_state.toLowerCase();
-  } else if (raw.is_reserved_by_owner || raw.owner_reserved) {
-    bookingState = 'reserved';
-  } else if (raw.bookings_stopped || raw.booking_enabled === false) {
-    bookingState = 'stopped';
-  } else if (raw.is_booked || raw.active_booking_id) {
-    bookingState = 'booked';
-  }
-
   return {
     id,
+    name: raw.name || `Space ${id}`,
     row: raw.row || (String(id).startsWith('P') ? 'A' : String(id).charAt(0)),
     physicalStatus,
-    bookingState,
+    bookingState: (raw.booking_state || 'open').toLowerCase(),
+    detectionSource: raw.detection_source || 'automatic',
     confidence: typeof raw.confidence === 'number' ? raw.confidence : null,
-    changeScore: typeof raw.change_score === 'number' ? raw.change_score : null,
-    points: raw.points || lotSlotMeta.points || null,
-    updatedAt: raw.updated_at || raw.timestamp || new Date().toISOString(),
+    updatedAt: raw.last_updated || raw.updated_at || new Date().toISOString(),
     reviewReason: raw.review_reason || "Camera can't confirm if this space is occupied.",
   };
 }
 
+function normalizeLocation(loc) {
+  if (!loc) return null;
+  const photos = Array.isArray(loc.photos)
+    ? loc.photos.map((p) => ({
+        id: p.id,
+        name: p.filename || p.name || 'photo.jpg',
+        dataUrl: ownerApi.getPhotoUrl(p.url || p.dataUrl),
+        url: ownerApi.getPhotoUrl(p.url || p.dataUrl),
+      }))
+    : [];
+
+  return {
+    id: loc.lot_id || loc.id || 'LOT_001',
+    name: loc.name || 'Parking Facility',
+    address: loc.address || '',
+    googleMapsUrl: loc.google_maps_url || '',
+    totalSpots: loc.total_slots ?? 0,
+    availableSpots: loc.available_slots ?? 0,
+    occupiedSpots: loc.occupied_slots ?? 0,
+    uncertainSpots: loc.uncertain_slots ?? 0,
+    isRegistered: Boolean(loc.is_registered),
+    photos,
+  };
+}
+
 export function OwnerProvider({ children }) {
-  // Authentication state
-  const [owner, setOwner] = useState(() => {
-    try {
-      const saved = localStorage.getItem('parkit_owner_user');
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
-  const [token, setToken] = useState(() => localStorage.getItem('parkit_owner_token') || null);
+  const [owner, setOwner] = useState(null);
+  const [loadingSession, setLoadingSession] = useState(true);
+  const [needsRegistration, setNeedsRegistration] = useState(false);
 
-  // Per-owner registered parking locations (persisted across logout/login)
-  const [registeredLocations, setRegisteredLocations] = useState(() => {
-    try {
-      const savedOwner = localStorage.getItem('parkit_owner_user');
-      const parsedOwner = savedOwner ? JSON.parse(savedOwner) : null;
-      return parsedOwner?.email ? loadOwnerLocations(parsedOwner.email) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [registeredLocations, setRegisteredLocations] = useState([]);
+  const [activeFacilityId, setActiveFacilityId] = useState('LOT_001');
 
-  const [activeFacilityId, setActiveFacilityId] = useState(
-    () => localStorage.getItem('parkit_owner_active_lot') || 'LOT_001'
-  );
-
-  // Dark mode (light mode default per UI/UX Style Guide)
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem('parkit_owner_dark') === 'true');
 
-  // Live telemetry state (populated from backend / standalone API)
   const [spaces, setSpaces] = useState([]);
-  const [frameResolution, setFrameResolution] = useState([1280, 720]);
+  const [frameResolution] = useState([1280, 720]);
   const [activeBookingsCount, setActiveBookingsCount] = useState(0);
+  const [todaysRevenue, setTodaysRevenue] = useState('0.00');
+  const [backendStats, setBackendStats] = useState(null);
+
   const [cameraStatus, setCameraStatus] = useState({
     connected: false,
     cameraId: 'CAM_01',
     name: 'Camera 01',
     lastUpdated: null,
+    errorMessage: null,
   });
-  const [wsStatus, setWsStatus] = useState('connecting');
+  const [wsStatus, setWsStatus] = useState('disconnected');
   const [recentActivity, setRecentActivity] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [loadingDashboard, setLoadingDashboard] = useState(false);
+  const [dashboardError, setDashboardError] = useState('');
 
-  // UI state
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
   const wsRef = useRef(null);
@@ -128,350 +98,335 @@ export function OwnerProvider({ children }) {
     toastTimerRef.current = setTimeout(() => setToast(null), 4000);
   }, []);
 
-  const pushActivity = useCallback((text, kind = 'info') => {
-    setRecentActivity((prev) => [
-      { id: `${Date.now()}-${Math.random()}`, text, kind, time: new Date().toISOString() },
-      ...prev.slice(0, 19),
-    ]);
+  const handleUnauthorized = useCallback(() => {
+    setOwner(null);
+    setNeedsRegistration(false);
+    setRegisteredLocations([]);
+    setSpaces([]);
+    setNotifications([]);
+    setRecentActivity([]);
+    if (wsRef.current) {
+      wsRef.current.close();
+      wsRef.current = null;
+    }
   }, []);
 
-  const pushNotification = useCallback((title, detail, spaceId = null) => {
-    setNotifications((prev) => [
-      { id: `${Date.now()}-${Math.random()}`, title, detail, spaceId, read: false, time: new Date().toISOString() },
-      ...prev.slice(0, 24),
-    ]);
+  // Restore HTTP-only cookie session on mount / page refresh
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const sess = await ownerApi.getSession();
+        if (!active) return;
+        if (sess?.authenticated) {
+          setOwner({ name: sess.username, username: sess.username });
+          setNeedsRegistration(!sess.registration_completed);
+        }
+      } catch {
+        if (active) setOwner(null);
+      } finally {
+        if (active) setLoadingSession(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const fetchDashboardData = useCallback(async () => {
-    if (!token) return;
-    setLoadingDashboard(true);
+  const refreshLocation = useCallback(async () => {
     try {
-      const data = await ownerApi.getOwnerDashboard(activeFacilityId);
-      if (data._adapted) {
-        const slotMetaMap = {};
-        (data.lotDetails?.slots || []).forEach((s) => {
-          slotMetaMap[s.slot_id || s.id] = s;
-        });
-        if (data.lotDetails?.frame_resolution) {
-          setFrameResolution(data.lotDetails.frame_resolution);
-        }
+      const loc = await ownerApi.getLocationDetails(activeFacilityId);
+      const normalized = normalizeLocation(loc);
+      if (normalized) {
+        setRegisteredLocations([normalized]);
+        setActiveFacilityId(normalized.id);
+      }
+    } catch (err) {
+      if (err.status === 401) handleUnauthorized();
+    }
+  }, [activeFacilityId, handleUnauthorized]);
 
-        const rawSlots = data.availability?.slots || data.detections?.slots || data.lotDetails?.slots || [];
-        const normalized = rawSlots.map((s) => normalizeSpace(s, slotMetaMap[s.slot_id || s.id]));
-        setSpaces(normalized);
+  const refreshDashboard = useCallback(async () => {
+    if (!owner || needsRegistration) return;
+    setLoadingDashboard(true);
+    setDashboardError('');
+    try {
+      const [dash, loc] = await Promise.all([
+        ownerApi.getDashboard(activeFacilityId),
+        ownerApi.getLocationDetails(activeFacilityId).catch(() => null),
+      ]);
 
-        const cam = data.camera || {};
+      if (Array.isArray(dash.spaces)) {
+        setSpaces(dash.spaces.map(normalizeSpace));
+      }
+      if (dash.metrics) {
+        setBackendStats(dash.metrics);
+        setActiveBookingsCount(dash.metrics.active_parking_sessions ?? 0);
+        setTodaysRevenue(dash.metrics.todays_revenue ?? '0.00');
+      }
+      if (dash.camera) {
         setCameraStatus({
-          connected: Boolean(cam.camera_connected ?? cam.connected ?? cam.status === 'ONLINE'),
-          cameraId: cam.camera_id || 'CAM_01',
-          name: cam.camera_name || 'Camera 01',
-          lastUpdated: cam.timestamp || new Date().toISOString(),
+          connected: Boolean(dash.camera.connected),
+          cameraId: dash.camera.camera_id || 'CAM_01',
+          name: dash.camera.camera_id || 'Camera 01',
+          lastUpdated: dash.camera.last_frame_timestamp || null,
+          errorMessage: dash.camera.error_message || null,
         });
-        setActiveBookingsCount(data.availability?.active_bookings ?? 0);
-      } else {
-        if (data.frame_resolution) setFrameResolution(data.frame_resolution);
-        setSpaces((data.spaces || data.slots || []).map((s) => normalizeSpace(s)));
-        setActiveBookingsCount(data.active_bookings ?? 0);
-        setCameraStatus({
-          connected: Boolean(data.camera?.connected),
-          cameraId: data.camera?.camera_id || 'CAM_01',
-          name: data.camera?.name || 'Camera 01',
-          lastUpdated: data.camera?.last_updated || new Date().toISOString(),
-        });
-        if (Array.isArray(data.recent_activity)) {
-          setRecentActivity(data.recent_activity);
-        }
+      }
+      if (Array.isArray(dash.unresolved_notifications)) {
+        setNotifications(
+          dash.unresolved_notifications.map((n) => ({
+            id: n.id,
+            title: `Space ${n.slot_id} needs verification`,
+            detail: n.message,
+            spaceId: n.slot_id,
+            confidence: n.confidence,
+            snapshotRef: n.snapshot_ref,
+            read: n.status === 'RESOLVED',
+            time: n.created_at,
+          }))
+        );
+      }
+      if (Array.isArray(dash.recent_activity)) {
+        setRecentActivity(
+          dash.recent_activity.map((a) => ({
+            id: a.id,
+            text: a.description,
+            kind: a.activity_type,
+            actor: a.actor,
+            time: a.timestamp,
+          }))
+        );
+      }
+      if (loc) {
+        const normLoc = normalizeLocation(loc);
+        if (normLoc) setRegisteredLocations([normLoc]);
+      } else if (dash.lot) {
+        const normLoc = normalizeLocation({ ...dash.lot, total_slots: dash.metrics?.total_parking_spots ?? 0 });
+        if (normLoc) setRegisteredLocations([normLoc]);
       }
     } catch (err) {
       if (err.status === 401) {
-        setOwner(null);
-        setToken(null);
-        localStorage.removeItem('parkit_owner_token');
-        localStorage.removeItem('parkit_owner_user');
+        handleUnauthorized();
+      } else {
+        setDashboardError(err.message || 'Unable to connect to backend server.');
       }
     } finally {
       setLoadingDashboard(false);
     }
-  }, [activeFacilityId, token]);
+  }, [owner, needsRegistration, activeFacilityId, handleUnauthorized]);
 
+  // Load dashboard & connect authenticated WebSocket (/ws/admin)
   useEffect(() => {
-    if (!token || !activeFacilityId) return;
+    if (!owner || needsRegistration) return;
 
-    let isUnmounted = false;
+    refreshDashboard();
+
+    let stopped = false;
+    let attempt = 0;
 
     const connect = () => {
-      if (isUnmounted) return;
-      setWsStatus((prev) => (prev === 'connected' ? 'connected' : 'reconnecting'));
+      if (stopped) return;
+      setWsStatus(attempt > 0 ? 'reconnecting' : 'connecting');
 
-      const ws = ownerApi.connectWebSocket(activeFacilityId, {
+      const ws = ownerApi.connectAdminWebSocket({
         onOpen: () => {
-          if (!isUnmounted) setWsStatus('connected');
+          attempt = 0;
+          setWsStatus('connected');
         },
         onMessage: (msg) => {
-          if (isUnmounted) return;
-          const eventType = msg.event || msg.type;
-
-          if (Array.isArray(msg.slots)) {
-            setSpaces((prev) => {
-              const prevMap = Object.fromEntries(prev.map((p) => [p.id, p]));
-              return msg.slots.map((raw) => {
-                const next = normalizeSpace(raw, prevMap[raw.slot_id || raw.id] || {});
-                const old = prevMap[next.id];
-                if (old && old.physicalStatus !== 'review' && next.physicalStatus === 'review') {
-                  showToast(`${next.id} needs your review.`, 'warning');
-                  pushNotification(`${next.id} needs review`, "Camera can't confirm if this space is occupied.", next.id);
-                  pushActivity(`${next.id} needs review`, 'warning');
-                }
-                return next;
-              });
-            });
+          if (msg?.event) {
+            refreshDashboard();
           }
-
-          if (eventType === 'camera_status_updated' && msg.camera) {
-            setCameraStatus((prev) => ({
-              ...prev,
-              connected: Boolean(msg.camera.connected),
-              lastUpdated: msg.timestamp || new Date().toISOString(),
-            }));
-          }
-
-          if (eventType === 'booking_created') {
-            setActiveBookingsCount((c) => c + 1);
-            pushActivity(`New booking for ${msg.space_id || 'a space'}`, 'info');
-            pushNotification('New booking', `Space ${msg.space_id || ''} was booked.`, msg.space_id);
-          }
-
-          if (eventType === 'payment_successful') {
-            pushActivity(`Payment received ${msg.amount_formatted || ''}`.trim(), 'success');
-          }
-
-          if (eventType === 'driver_checked_in') {
-            pushActivity(`Driver checked in at ${msg.space_id || 'lot'}`, 'info');
-          }
-
-          if (eventType === 'space_review_required' && msg.space_id) {
-            showToast(`${msg.space_id} needs your review.`, 'warning');
-            pushNotification(`${msg.space_id} needs review`, "Camera can't confirm occupancy.", msg.space_id);
-          }
-
-          if (msg.timestamp || msg.updated_at) {
-            setCameraStatus((prev) => ({
-              ...prev,
-              lastUpdated: msg.timestamp || msg.updated_at,
-            }));
-          }
-        },
-        onClose: () => {
-          if (isUnmounted) return;
-          setWsStatus('reconnecting');
-          reconnectTimerRef.current = setTimeout(connect, 3000);
         },
         onError: () => {
-          if (!isUnmounted) setWsStatus('reconnecting');
+          setWsStatus('reconnecting');
+        },
+        onClose: (ev) => {
+          if (stopped) return;
+          if (ev?.code === 1008) {
+            handleUnauthorized();
+            return;
+          }
+          setWsStatus('reconnecting');
+          const delay = Math.min(10000, 1000 * Math.pow(1.5, attempt));
+          attempt += 1;
+          reconnectTimerRef.current = setTimeout(connect, delay);
         },
       });
-
       wsRef.current = ws;
     };
 
-    fetchDashboardData();
     connect();
 
     return () => {
-      isUnmounted = true;
+      stopped = true;
       if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
-      if (wsRef.current) wsRef.current.close();
+      if (wsRef.current) {
+        wsRef.current.close();
+        wsRef.current = null;
+      }
     };
-  }, [token, activeFacilityId, fetchDashboardData, showToast, pushActivity, pushNotification]);
+  }, [owner, needsRegistration, refreshDashboard, handleUnauthorized]);
 
-  // Auth Actions
-  const login = async (email, password) => {
-    const res = await ownerApi.login(email, password);
-    const nextToken = res.access_token || res.token;
-    const nextOwner = res.owner || res.user || { name: email.split('@')[0], email };
+  const login = async (username, password) => {
+    const res = await ownerApi.login(username, password);
+    setOwner({ name: res.username, username: res.username });
+    setNeedsRegistration(!res.registration_completed);
+    showToast('Signed in successfully.', 'success');
+    return res;
+  };
 
-    const savedLocations = loadOwnerLocations(nextOwner.email);
-
-    setToken(nextToken);
-    setOwner(nextOwner);
-    setRegisteredLocations(savedLocations);
-
-    if (savedLocations.length > 0) {
-      const firstId = savedLocations[0].id;
-      setActiveFacilityId(firstId);
-      localStorage.setItem('parkit_owner_active_lot', firstId);
+  const logout = async () => {
+    try {
+      await ownerApi.logout();
+    } catch {
+      // ignore network error on logout
     }
-
-    localStorage.setItem('parkit_owner_token', nextToken);
-    localStorage.setItem('parkit_owner_user', JSON.stringify(nextOwner));
+    handleUnauthorized();
+    showToast('Logged out.', 'info');
   };
 
-  const logout = () => {
-    if (wsRef.current) wsRef.current.close();
-    setToken(null);
-    setOwner(null);
-    setRegisteredLocations([]);
-    setSpaces([]);
-    localStorage.removeItem('parkit_owner_token');
-    localStorage.removeItem('parkit_owner_user');
-  };
-
-  // Location Registration & Editing (persisted per owner)
-  const registerLocation = (locationInput) => {
-    if (!owner?.email) return null;
-    const now = new Date().toISOString();
-    const newLoc = {
-      id: `LOC_${Date.now()}`,
-      ownerEmail: owner.email.trim().toLowerCase(),
-      name: locationInput.name.trim(),
-      address: locationInput.address.trim(),
-      googleMapsUrl: locationInput.googleMapsUrl.trim(),
-      totalSpots: Number(locationInput.totalSpots),
-      availableSpots: Number(locationInput.availableSpots),
-      notes: (locationInput.notes || '').trim(),
-      photos: locationInput.photos || [],
-      createdAt: now,
-      updatedAt: now,
-    };
-
-    const nextList = [...registeredLocations, newLoc];
-    setRegisteredLocations(nextList);
-    saveOwnerLocations(owner.email, nextList);
-
-    setActiveFacilityId(newLoc.id);
-    localStorage.setItem('parkit_owner_active_lot', newLoc.id);
-    showToast(`${newLoc.name} registered successfully.`, 'success');
-    return newLoc;
-  };
-
-  const updateRegisteredLocation = (locationId, updatedInput) => {
-    if (!owner?.email) return;
-    const nextList = registeredLocations.map((loc) => {
-      if (loc.id !== locationId) return loc;
-      return {
-        ...loc,
-        name: updatedInput.name.trim(),
-        address: updatedInput.address.trim(),
-        googleMapsUrl: updatedInput.googleMapsUrl.trim(),
-        totalSpots: Number(updatedInput.totalSpots),
-        availableSpots: Number(updatedInput.availableSpots),
-        notes: (updatedInput.notes || '').trim(),
-        photos: updatedInput.photos || [],
-        updatedAt: new Date().toISOString(),
-      };
+  const registerLocation = async (locData) => {
+    const created = await ownerApi.registerLocation({
+      name: locData.name,
+      address: locData.address,
+      googleMapsUrl: locData.googleMapsUrl,
+      totalSpots: locData.totalSpots,
     });
 
-    setRegisteredLocations(nextList);
-    saveOwnerLocations(owner.email, nextList);
-    showToast(`${updatedInput.name.trim()} updated.`, 'success');
+    if (Array.isArray(locData.rawFiles) && locData.rawFiles.length > 0) {
+      await ownerApi.uploadLocationPhotos(locData.rawFiles, created.lot_id);
+    }
+
+    const latest = await ownerApi.getLocationDetails(created.lot_id);
+    const norm = normalizeLocation(latest);
+    if (norm) {
+      setRegisteredLocations([norm]);
+      setActiveFacilityId(norm.id);
+    }
+    setNeedsRegistration(false);
+    showToast(`Registered ${locData.name}.`, 'success');
+    return norm;
   };
 
-  const reviewSpace = async (spaceId, decision) => {
-    await ownerApi.submitSpaceReview(activeFacilityId, spaceId, decision);
-
-    setSpaces((prev) =>
-      prev.map((s) => {
-        if (s.id !== spaceId) return s;
-        if (decision === 'APPROVE_AVAILABLE') {
-          return { ...s, physicalStatus: 'available', updatedAt: new Date().toISOString() };
-        }
-        if (decision === 'MARK_OCCUPIED') {
-          return { ...s, physicalStatus: 'occupied', updatedAt: new Date().toISOString() };
-        }
-        return { ...s, physicalStatus: 'review', updatedAt: new Date().toISOString() };
-      })
+  const updateRegisteredLocation = async (locId, updates) => {
+    await ownerApi.updateLocationDetails(
+      {
+        name: updates.name,
+        address: updates.address,
+        googleMapsUrl: updates.googleMapsUrl,
+        totalSpots: updates.totalSpots,
+      },
+      locId
     );
 
-    if (decision === 'APPROVE_AVAILABLE') {
-      showToast(`${spaceId} is now available in the Driver App.`, 'success');
-      pushActivity(`${spaceId} approved as available`, 'success');
-    } else if (decision === 'MARK_OCCUPIED') {
-      showToast(`${spaceId} marked as occupied.`, 'info');
-      pushActivity(`${spaceId} marked as occupied`, 'error');
-    } else {
-      showToast(`${spaceId} kept under review.`, 'warning');
+    if (Array.isArray(updates.newFiles) && updates.newFiles.length > 0) {
+      await ownerApi.uploadLocationPhotos(updates.newFiles, locId);
     }
+    if (Array.isArray(updates.removedPhotoIds)) {
+      for (const pid of updates.removedPhotoIds) {
+        await ownerApi.deleteLocationPhoto(pid);
+      }
+    }
+
+    await refreshLocation();
+    await refreshDashboard();
+    showToast('Location details updated.', 'success');
   };
 
   const updateSpaceControl = async (spaceId, action) => {
     await ownerApi.updateSpaceControl(activeFacilityId, spaceId, action);
-
-    setSpaces((prev) =>
-      prev.map((s) => {
-        if (s.id !== spaceId) return s;
-        if (action === 'stop_bookings') return { ...s, bookingState: 'stopped' };
-        if (action === 'resume_bookings') return { ...s, bookingState: 'open' };
-        if (action === 'reserve') return { ...s, bookingState: 'reserved' };
-        if (action === 'release') return { ...s, bookingState: 'open' };
-        return s;
-      })
-    );
-
-    const messages = {
-      stop_bookings: `Public bookings paused for ${spaceId}.`,
-      resume_bookings: `Public bookings resumed for ${spaceId}.`,
-      reserve: `${spaceId} is now reserved for owner use.`,
-      release: `Reservation released for ${spaceId}.`,
-    };
-    showToast(messages[action] || `Updated ${spaceId}.`, 'success');
-    pushActivity(messages[action] || `Updated ${spaceId}`, 'info');
+    await refreshDashboard();
+    showToast(`Updated ${spaceId}.`, 'success');
   };
 
-  const markNotificationsRead = () => {
+  const reviewSpace = async (spaceId, decision) => {
+    const mapped =
+      decision === 'APPROVE_AVAILABLE'
+        ? 'EMPTY'
+        : decision === 'MARK_OCCUPIED'
+        ? 'OCCUPIED'
+        : 'EMPTY';
+
+    const openNotif = notifications.find((n) => n.spaceId === spaceId && !n.read);
+    if (openNotif) {
+      await ownerApi.actOnNotification(openNotif.id, mapped);
+    } else {
+      await ownerApi.confirmSpaceStatus(activeFacilityId, spaceId, mapped);
+    }
+    await refreshDashboard();
+    showToast(`Marked ${spaceId} as ${mapped}.`, 'success');
+  };
+
+  const startCamera = async () => {
+    const res = await ownerApi.startCamera();
+    await refreshDashboard();
+    showToast(res.message || 'Camera initialized.', 'success');
+    return res;
+  };
+
+  const markNotificationRead = (id) => {
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+  };
+
+  const markAllNotificationsRead = () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
   };
 
-  const facilities = registeredLocations;
-  const activeFacility =
-    facilities.find((f) => f.id === activeFacilityId) ||
-    facilities[0] || {
-      id: activeFacilityId,
-      name: 'Parking Facility',
-    };
-
   const stats = {
-    total: spaces.length,
-    available: spaces.filter((s) => s.physicalStatus === 'available' && s.bookingState === 'open').length,
-    occupied: spaces.filter((s) => s.physicalStatus === 'occupied').length,
-    needsReview: spaces.filter((s) => s.physicalStatus === 'review').length,
-    activeBookings: activeBookingsCount || spaces.filter((s) => s.bookingState === 'booked').length,
+    total: backendStats?.total_parking_spots ?? spaces.length,
+    available: backendStats?.available_spots ?? spaces.filter((s) => s.physicalStatus === 'available').length,
+    occupied: backendStats?.occupied_spots ?? spaces.filter((s) => s.physicalStatus === 'occupied').length,
+    needsReview: backendStats?.uncertain_spots ?? spaces.filter((s) => s.physicalStatus === 'review').length,
+    activeBookings: backendStats?.active_parking_sessions ?? activeBookingsCount,
+    todaysRevenue: backendStats?.todays_revenue ?? todaysRevenue,
   };
 
-  const isAuthenticated = Boolean(token && owner);
-  const needsRegistration = isAuthenticated && registeredLocations.length === 0;
+  const activeLocation = registeredLocations.find((l) => l.id === activeFacilityId) || registeredLocations[0] || null;
+  const unreadCount = notifications.filter((n) => !n.read).length;
 
   return (
     <OwnerContext.Provider
       value={{
         owner,
-        token,
-        isAuthenticated,
+        loadingSession,
+        isAuthenticated: Boolean(owner),
         needsRegistration,
         registeredLocations,
-        facilities,
-        activeFacility,
+        facilities: registeredLocations,
+        activeLocation,
+        activeFacility: activeLocation,
         activeFacilityId,
         setActiveFacilityId,
         darkMode,
         setDarkMode,
         spaces,
-        frameResolution,
         stats,
+        frameResolution,
+        activeBookingsCount,
+        todaysRevenue,
         cameraStatus,
         wsStatus,
         recentActivity,
         notifications,
+        unreadCount,
+        markNotificationRead,
+        markAllNotificationsRead,
+        markNotificationsRead: markAllNotificationsRead,
         loadingDashboard,
+        dashboardError,
         toast,
         showToast,
         login,
         logout,
         registerLocation,
         updateRegisteredLocation,
-        reviewSpace,
         updateSpaceControl,
-        markNotificationsRead,
-        refreshDashboard: fetchDashboardData,
+        reviewSpace,
+        startCamera,
+        refreshDashboard,
+        refreshLocation,
       }}
     >
       {children}

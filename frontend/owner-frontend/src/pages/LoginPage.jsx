@@ -3,42 +3,27 @@ import { useOwner } from '../context/OwnerContext';
 
 export default function LoginPage() {
   const { login } = useOwner();
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  // Forgot password state
-  const [forgotMode, setForgotMode] = useState(false);
-  const [resetEmail, setResetEmail] = useState('');
-  const [resetSent, setResetSent] = useState(false);
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    if (!email.trim() || !password) {
-      setError('Please enter your email address and password.');
+    if (!username.trim() || !password) {
+      setError('Please enter your admin username and password.');
       return;
     }
 
     setSubmitting(true);
     try {
-      await login(email.trim(), password);
+      await login(username.trim(), password);
     } catch (err) {
-      setError(err.message || 'Unable to log in. Please check your credentials.');
+      setError(err.message || 'Invalid admin username or password.');
     } finally {
       setSubmitting(false);
     }
-  };
-
-  const handleForgotSubmit = (e) => {
-    e.preventDefault();
-    setError('');
-    if (!resetEmail.trim()) {
-      setError('Please enter your email address.');
-      return;
-    }
-    setResetSent(true);
   };
 
   return (
@@ -53,155 +38,69 @@ export default function LoginPage() {
             />
           </div>
           <h1 className="font-heading font-extrabold text-[26px] leading-[32px] text-navy dark:text-white">
-            PARKit Owner Portal
+            PARKit Admin Portal
           </h1>
           <p className="text-sm text-textSoft dark:text-darkTextSoft mt-1">
             Find your spot. Skip the search.
           </p>
         </div>
 
-        {forgotMode ? (
-          <form onSubmit={handleForgotSubmit} className="space-y-4" noValidate>
-            <div>
-              <h2 className="font-heading font-bold text-base text-midnight dark:text-white">
-                Reset your password
-              </h2>
-              <p className="text-xs text-textSoft dark:text-darkTextSoft mt-1">
-                Enter your registered email address and we will send you a password reset link.
-              </p>
-            </div>
-
-            <div>
-              <label
-                htmlFor="reset-email"
-                className="block text-[13px] font-semibold text-midnight dark:text-white mb-1.5"
-              >
-                Email address
-              </label>
-              <input
-                id="reset-email"
-                type="email"
-                autoComplete="email"
-                required
-                value={resetEmail}
-                onChange={(e) => {
-                  setResetEmail(e.target.value);
-                  setResetSent(false);
-                }}
-                placeholder="owner@facility.com"
-                className="w-full h-11 px-3.5 rounded-button bg-soft dark:bg-darkSoft border border-borderLight dark:border-darkBorder text-sm text-midnight dark:text-white placeholder:text-textFaint"
-              />
-            </div>
-
-            {error && (
-              <div
-                role="alert"
-                className="p-3 rounded-xl bg-error-fill border border-error/40 text-xs font-medium text-error"
-              >
-                {error}
-              </div>
-            )}
-
-            {resetSent && (
-              <div
-                role="status"
-                className="p-3 rounded-xl bg-success-fill border border-success/40 text-xs font-medium text-success"
-              >
-                If an account exists for {resetEmail}, a password reset link has been sent.
-              </div>
-            )}
-
-            <button
-              type="submit"
-              className="w-full h-11 rounded-button bg-navy hover:bg-midnight text-white font-heading font-semibold text-sm transition-colors duration-150"
+        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+          <div>
+            <label
+              htmlFor="admin-username"
+              className="block text-[13px] font-semibold text-midnight dark:text-white mb-1.5"
             >
-              Send reset link
-            </button>
+              Admin username
+            </label>
+            <input
+              id="admin-username"
+              type="text"
+              autoComplete="username"
+              required
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="admin"
+              className="w-full h-11 px-3.5 rounded-button bg-soft dark:bg-darkSoft border border-borderLight dark:border-darkBorder text-sm text-midnight dark:text-white placeholder:text-textFaint"
+            />
+          </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                setForgotMode(false);
-                setError('');
-                setResetSent(false);
-              }}
-              className="w-full text-center text-xs font-semibold text-signal hover:underline pt-1"
+          <div>
+            <label
+              htmlFor="admin-password"
+              className="block text-[13px] font-semibold text-midnight dark:text-white mb-1.5"
             >
-              Back to log in
-            </button>
-          </form>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-            <div>
-              <label
-                htmlFor="owner-email"
-                className="block text-[13px] font-semibold text-midnight dark:text-white mb-1.5"
-              >
-                Email address
-              </label>
-              <input
-                id="owner-email"
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="owner@facility.com"
-                className="w-full h-11 px-3.5 rounded-button bg-soft dark:bg-darkSoft border border-borderLight dark:border-darkBorder text-sm text-midnight dark:text-white placeholder:text-textFaint"
-              />
-            </div>
+              Password
+            </label>
+            <input
+              id="admin-password"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              className="w-full h-11 px-3.5 rounded-button bg-soft dark:bg-darkSoft border border-borderLight dark:border-darkBorder text-sm text-midnight dark:text-white placeholder:text-textFaint"
+            />
+          </div>
 
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label
-                  htmlFor="owner-password"
-                  className="block text-[13px] font-semibold text-midnight dark:text-white"
-                >
-                  Password
-                </label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setForgotMode(true);
-                    setResetEmail(email);
-                    setError('');
-                    setResetSent(false);
-                  }}
-                  className="text-xs font-semibold text-signal hover:underline"
-                >
-                  Forgot password?
-                </button>
-              </div>
-              <input
-                id="owner-password"
-                type="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full h-11 px-3.5 rounded-button bg-soft dark:bg-darkSoft border border-borderLight dark:border-darkBorder text-sm text-midnight dark:text-white placeholder:text-textFaint"
-              />
-            </div>
-
-            {error && (
-              <div
-                role="alert"
-                className="p-3 rounded-xl bg-error-fill border border-error/40 text-xs font-medium text-error"
-              >
-                {error}
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full h-11 rounded-button bg-navy hover:bg-midnight text-white font-heading font-semibold text-sm transition-colors duration-150 disabled:opacity-50 mt-2"
+          {error && (
+            <div
+              role="alert"
+              className="p-3 rounded-xl bg-error-fill border border-error/40 text-xs font-medium text-error"
             >
-              {submitting ? 'Logging in…' : 'Log in'}
-            </button>
-          </form>
-        )}
+              {error}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full h-11 rounded-button bg-navy hover:bg-midnight text-white font-heading font-semibold text-sm transition-colors duration-150 disabled:opacity-50 mt-2"
+          >
+            {submitting ? 'Logging in…' : 'Log in'}
+          </button>
+        </form>
       </div>
     </div>
   );

@@ -20,14 +20,15 @@ function formatTimeAgo(iso) {
 }
 
 export default function LiveCameraFeed({ onReviewFirst }) {
-  const { activeFacilityId, cameraStatus, spaces, frameResolution } = useOwner();
+  const { cameraStatus, spaces, frameResolution, startCamera, showToast } = useOwner();
   const [streamLoaded, setStreamLoaded] = useState(false);
   const [streamError, setStreamError] = useState(false);
+  const [startingCam, setStartingCam] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showOverlays, setShowOverlays] = useState(true);
   const containerRef = useRef(null);
 
-  const streamUrl = ownerApi.getCameraStreamUrl(activeFacilityId, cameraStatus.cameraId);
+  const streamUrl = ownerApi.getCameraStreamUrl();
   const [resW, resH] = frameResolution || [1280, 720];
 
   const toggleFullscreen = async () => {
@@ -112,6 +113,24 @@ export default function LiveCameraFeed({ onReviewFirst }) {
             <p className="text-xs text-textSoft dark:text-darkTextSoft mt-1 max-w-xs">
               Waiting for the live camera stream from the parking lot.
             </p>
+            <button
+              type="button"
+              disabled={startingCam}
+              onClick={async () => {
+                setStartingCam(true);
+                setStreamError(false);
+                try {
+                  await startCamera();
+                } catch (err) {
+                  showToast(err.message || 'Unable to start camera.', 'warning');
+                } finally {
+                  setStartingCam(false);
+                }
+              }}
+              className="mt-4 h-9 px-4 rounded-button bg-navy hover:bg-midnight text-white font-heading font-semibold text-xs transition-colors duration-150 disabled:opacity-50"
+            >
+              {startingCam ? 'Initializing…' : 'Start camera'}
+            </button>
           </div>
         ) : (
           <>

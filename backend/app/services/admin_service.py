@@ -434,12 +434,84 @@ class AdminService:
                     "slot_id": s.slot_id,
                     "name": s.display_name or f"Space {s.slot_id}",
                     "status": status_val,
+                    "booking_state": s.booking_state or "open",
                     "detection_source": source_val,
                     "confidence": conf_val,
                     "last_updated": updated_val,
                 }
             )
         return grid
+
+    def update_space_control(
+        self,
+        db: Session,
+        slot_id: str,
+        action: str,
+        lot_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Update booking control state (open, stopped, reserved) for a parking space."""
+        lot = self._get_primary_lot(db, lot_id)
+        slot = (
+            db.query(ParkingSlot)
+            .filter(ParkingSlot.parking_lot_id == lot.id, ParkingSlot.slot_id == slot_id)
+            .first()
+        )
+        if not slot:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Parking space '{slot_id}' not found.",
+            )
+
+        action_map = {
+            "stop_bookings": "stopped",
+            "resume_bookings": "open",
+            "reserve": "reserved",
+            "release": "open",
+        }
+        normalized_action = action.strip().lower()
+        if normalized_action not in action_map:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid action. Must be stop_bookings, resume_bookings, reserve, or release.",
+            )
+
+        new_state = action_map[normalized_action]
+        slot.booking_state = new_state
+        slot.updated_at = utc_now()
+        self.record_activity(
+            db,
+            activity_type=f"SPACE_{normalized_action.upper()}",
+            description=f"Admin set space {slot_id} booking state to '{new_state}'.",
+            actor="admin",
+            lot_id=lot.id,
+            related_slot_id=slot_id,
+        )
+        db.commit()
+        payload = {"slot_id": slot.slot_id, "booking_state": new_state, "action": normalized_action}
+        connection_manager.notify_admin_event_threadsafe("occupancy_updated", payload)
+        return payload
+
+    def delete_location_photo(self, db: Session, photo_id: str) -> Dict[str, Any]:
+        rec = db.query(LocationPhoto).filter(LocationPhoto.id == photo_id).first()
+        if not rec:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Photo not found.")
+        try:
+            p = Path(rec.file_path)
+            if p.is_file():
+                p.unlink()
+        except Exception:
+            pass
+        lot_id = rec.parking_lot_id
+        db.delete(rec)
+        self.record_activity(
+            db,
+            activity_type="LOCATION_PHOTO_DELETED",
+            description=f"Removed location photograph '{rec.filename}'.",
+            actor="admin",
+            lot_id=lot_id,
+        )
+        db.commit()
+        return {"deleted": True, "id": photo_id}
 
     def sync_uncertain_notifications(
         self,
@@ -865,13 +937,34 @@ class AdminService:
         payment_status: Optional[str] = None,
         start_date: Optional[date] = None,
         end_date: Optional[date] = None,
+        search: Optional[str] = None,
+        space_id: Optional[str] = None,
+        month: Optional[str] = None,
         lot_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         lot = self._get_primary_lot(db, lot_id)
         query = db.query(TransactionRecord).filter(TransactionRecord.parking_lot_id == lot.id)
 
         if payment_status and payment_status.upper() != "ALL":
-            query = query.filter(TransactionRecord.payment_status == payment_status.upper())
+            mapped_status = "SUCCESSFUL" if payment_status.upper() == "PAID" else payment_status.upper()
+            query = query.filter(TransactionRecord.payment_status == mapped_status)
+        if space_id:
+            query = query.filter(TransactionRecord.slot_id == space_id)
+        if search:
+            like = f"%{search.strip()}%"
+            query = query.filter(
+                (TransactionRecord.id.ilike(like))
+                | (TransactionRecord.slot_id.ilike(like))
+                | (TransactionRecord.vehicle_or_user_ref.ilike(like))
+            )
+        if month and "-" in month:
+            try:
+                y_str, m_str = month.split("-", 1)
+                m_start = datetime(int(y_str), int(m_str), 1)
+                m_end = datetime(int(y_str) + (1 if int(m_str) == 12 else 0), (1 if int(m_str) == 12 else int(m_str) + 1), 1)
+                query = query.filter(TransactionRecord.created_at >= m_start, TransactionRecord.created_at < m_end)
+            except Exception:
+                pass
         if start_date:
             start_dt = datetime.combine(start_date, time.min)
             query = query.filter(TransactionRecord.created_at >= start_dt)
@@ -922,12 +1015,20 @@ class AdminService:
         db: Session,
         year: Optional[int] = None,
         month: Optional[int] = None,
+        month_str: Optional[str] = None,
         lot_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         lot = self._get_primary_lot(db, lot_id)
         now = utc_now()
         target_year = year or now.year
         target_month = month or now.month
+        if month_str and "-" in month_str:
+            try:
+                y_s, m_s = month_str.split("-", 1)
+                target_year = int(y_s)
+                target_month = int(m_s)
+            except Exception:
+                pass
 
         month_start = datetime(target_year, target_month, 1)
         if target_month == 12:
@@ -935,28 +1036,42 @@ class AdminService:
         else:
             month_end = datetime(target_year, target_month + 1, 1)
 
-        completed_txns = (
+        all_month_txns = (
             db.query(TransactionRecord)
             .filter(
                 TransactionRecord.parking_lot_id == lot.id,
-                TransactionRecord.payment_status == "SUCCESSFUL",
                 TransactionRecord.created_at >= month_start,
                 TransactionRecord.created_at < month_end,
             )
             .all()
         )
+        completed_txns = [t for t in all_month_txns if t.payment_status == "SUCCESSFUL"]
 
         total_earnings = sum((Decimal(str(t.amount)) for t in completed_txns), Decimal("0.00"))
         count = len(completed_txns)
         avg_value = (total_earnings / count).quantize(Decimal("0.01")) if count > 0 else Decimal("0.00")
 
+        daily_map: Dict[str, Decimal] = {}
+        for t in completed_txns:
+            day_key = f"{t.created_at.day:02d}"
+            daily_map[day_key] = daily_map.get(day_key, Decimal("0.00")) + Decimal(str(t.amount))
+        daily_earnings = [
+            {"day": d, "amount": float(amt.quantize(Decimal("0.01")))}
+            for d, amt in sorted(daily_map.items())
+        ]
+
+        total_str = str(total_earnings.quantize(Decimal("0.01")))
         return {
             "year": target_year,
             "month": target_month,
             "currency": "INR",
-            "total_earnings_this_month": str(total_earnings.quantize(Decimal("0.01"))),
+            "total_earnings": float(total_earnings.quantize(Decimal("0.01"))),
+            "total_earnings_this_month": total_str,
             "completed_transactions_this_month": count,
+            "successful_payments": count,
+            "bookings_count": len(all_month_txns),
             "average_transaction_value": str(avg_value),
+            "daily_earnings": daily_earnings,
         }
 
 

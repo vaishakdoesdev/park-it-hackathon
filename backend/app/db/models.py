@@ -115,6 +115,7 @@ class ParkingSlot(Base):
     slot_id = Column(String(20), nullable=False, index=True, comment="Slot identifier (e.g. P1, P2)")
     display_name = Column(String(50), nullable=True, comment="Human-readable space name")
     status = Column(String(20), nullable=False, default="UNKNOWN", comment="Latest occupancy status")
+    booking_state = Column(String(20), nullable=False, default="open", comment="open, stopped, reserved, booked")
     detection_source = Column(String(20), nullable=False, default="automatic", comment="automatic or manual")
     confidence = Column(Float, nullable=True, comment="Latest detection confidence (0.0 to 1.0)")
     manual_override_at = Column(DateTime, nullable=True, comment="Timestamp of last manual admin decision")

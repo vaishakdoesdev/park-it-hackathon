@@ -38,9 +38,9 @@ export default function OverviewStats({ onJumpToReview }) {
       onClick: stats.needsReview > 0 ? onJumpToReview : null,
     },
     {
-      label: 'Active bookings',
+      label: 'Active sessions',
       value: loadingDashboard && stats.total === 0 ? '—' : stats.activeBookings,
-      help: 'Driver passes',
+      help: 'Active parking access',
       dotColor: 'bg-booked',
       highlight: false,
       onClick: null,
@@ -78,27 +78,19 @@ export default function OverviewStats({ onJumpToReview }) {
         );
       })}
 
-      {/* 6th Card: Camera Status */}
+      {/* 6th Card: Today's Revenue */}
       <div className="rounded-card p-5 border bg-white dark:bg-darkCard border-borderLight dark:border-darkBorder">
         <div className="flex items-center gap-2 mb-2">
-          <span
-            className={`h-2.5 w-2.5 rounded-full shrink-0 ${
-              cameraStatus.connected ? 'bg-success' : 'bg-error'
-            }`}
-          />
+          <span className="h-2.5 w-2.5 rounded-full shrink-0 bg-success" />
           <span className="text-[13px] leading-[18px] font-semibold text-textSoft dark:text-darkTextSoft truncate">
-            Camera status
+            Today's revenue
           </span>
         </div>
-        <div
-          className={`font-heading font-extrabold text-[22px] xl:text-[24px] leading-[44px] truncate ${
-            cameraStatus.connected ? 'text-success' : 'text-error'
-          }`}
-        >
-          {cameraStatus.connected ? 'Connected' : 'Offline'}
+        <div className="font-heading font-extrabold text-[28px] xl:text-[34px] leading-[44px] text-midnight dark:text-white tabular-nums truncate">
+          ₹{Number(stats.todaysRevenue || 0).toFixed(2)}
         </div>
         <p className="text-[12px] leading-[16px] text-textSoft dark:text-darkTextSoft mt-1 truncate">
-          {cameraStatus.name || 'Camera 01'}
+          {cameraStatus.connected ? 'Camera online' : 'Camera offline'}
         </p>
       </div>
     </section>

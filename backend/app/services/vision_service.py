@@ -26,18 +26,22 @@ from backend.app.services.parking_service import parking_service
 
 # Import existing vision pipeline components (reusing working implementations)
 try:
+    from aruco_calibrator import ArucoPerspectiveCorrector
     from camera import Camera, load_config as load_cam_config
     from occupancy_detector import (
         DEFAULT_CONFIG as DEFAULT_OCCUPANCY_CONFIG,
+        TemporalSlotFilter,
         compute_slot_occupancy,
         extract_slot_roi,
         load_occupancy_config,
         load_reference_image,
     )
 except ImportError:
+    from vision.aruco_calibrator import ArucoPerspectiveCorrector
     from vision.camera import Camera, load_config as load_cam_config
     from vision.occupancy_detector import (
         DEFAULT_CONFIG as DEFAULT_OCCUPANCY_CONFIG,
+        TemporalSlotFilter,
         compute_slot_occupancy,
         extract_slot_roi,
         load_occupancy_config,
@@ -61,6 +65,14 @@ class VisionService:
         occ_config_file = Path(__file__).resolve().parent.parent.parent.parent / "vision" / "occupancy_config.json"
         self.occupancy_config = load_occupancy_config(occ_config_file)
         self.occupancy_config["references_dir"] = str(self.references_dir)
+
+        # ArUco perspective corrector (aligns live camera frames to top-down calibrated coordinates)
+        self._aruco_corrector = ArucoPerspectiveCorrector()
+
+        # Temporal smoothing filter (prevents single-frame flicker between EMPTY/UNCERTAIN/OCCUPIED)
+        win_size = int(self.occupancy_config.get("temporal_window_size", 10))
+        stab_ratio = float(self.occupancy_config.get("temporal_stability_ratio", 0.70))
+        self._temporal_filter = TemporalSlotFilter(window_size=win_size, stability_ratio=stab_ratio)
 
         # Thread management & state locks
         self._lock = threading.Lock()
@@ -317,6 +329,12 @@ class VisionService:
         Returns:
             dict of {slot_id: {status, change_score, confidence, reason}}
         """
+        # Apply ArUco perspective correction so live frames match warped calibration coordinates
+        if self._aruco_corrector is not None:
+            warped, _ = self._aruco_corrector.process_frame(frame)
+            if warped is not None:
+                frame = warped
+
         target_lot_id = lot_id or settings.DEFAULT_LOT_ID
         actual_h, actual_w = frame.shape[:2]
         now_ts = datetime.now(timezone.utc).isoformat()
@@ -381,10 +399,11 @@ class VisionService:
                 }
                 continue
 
-            # 3. Traditional CV occupancy comparison
+            # 3. Traditional CV occupancy comparison + temporal smoothing
             res = compute_slot_occupancy(roi, ref_roi, mask, self.occupancy_config)
-            st = res.get("state", "UNCERTAIN")
-            score = float(res.get("change_score", 0.0))
+            raw_st = res.get("state", "UNCERTAIN")
+            raw_score = float(res.get("change_score", 0.0))
+            st, score = self._temporal_filter.update(sid, raw_st, raw_score)
 
             # Heuristic confidence calculation
             empty_th = float(self.occupancy_config.get("empty_threshold", 0.12))
