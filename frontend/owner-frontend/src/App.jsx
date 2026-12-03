@@ -1,112 +1,79 @@
-import React, { useState } from 'react';
-import { ParkitProvider, useParkit } from './context/ParkitContext';
-import Navbar from './components/Navbar';
+import React, { useState, useEffect } from 'react';
+import { OwnerProvider, useOwner } from './context/OwnerContext';
+import Sidebar from './components/layout/Sidebar';
+import TopBar from './components/layout/TopBar';
+import Toast from './components/layout/Toast';
 import LoginPage from './pages/LoginPage';
-import OverviewPage from './pages/OverviewPage';
-import ParkingBaysPage from './pages/ParkingBaysPage';
-import HealthPaymentsPage from './pages/HealthPaymentsPage';
-import SettingsPage from './pages/SettingsPage';
-import ManualStatusChangeModal from './components/ManualStatusChangeModal';
-import AddLocationModal from './components/AddLocationModal';
-import { CheckCircle2 } from 'lucide-react';
+import RegisterSpotPage from './pages/RegisterSpotPage';
+import HomePage from './pages/HomePage';
+import LocationDetailsPage from './pages/LocationDetailsPage';
+import TransactionHistoryPage from './pages/TransactionHistoryPage';
 
-function DashboardShell() {
-  const { 
-    isAuthenticated, 
-    isLocationSetupActive, 
-    setIsLocationSetupActive,
-    toastMessage 
-  } = useParkit();
-  
-  const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'bays' | 'health-payments' | 'settings'
-  const [selectedSpotForOverride, setSelectedSpotForOverride] = useState(null);
-  const [isAddLocationModalOpen, setIsAddLocationModalOpen] = useState(false);
+function OwnerPortalShell() {
+  const { isAuthenticated, needsRegistration } = useOwner();
+  const [activePage, setActivePage] = useState('home'); // 'home' | 'locations' | 'history'
 
-  // STEP 1: OWNER LOGIN
-  // When owner opens the website or is not authenticated, display the login page
+  // Reset to home whenever a user logs in
+  useEffect(() => {
+    if (isAuthenticated && !needsRegistration) {
+      setActivePage('home');
+    }
+  }, [isAuthenticated, needsRegistration]);
+
+  // Step 1: Login
   if (!isAuthenticated) {
     return <LoginPage />;
   }
 
-  // STEP 2: ADD PARKING LOCATION (Immediately after successful login on first setup)
-  // Do not show the Overview Dashboard yet!
-  if (isLocationSetupActive) {
+  // Step 2: Register Your Spot (mandatory for owners with no registered locations yet)
+  if (needsRegistration) {
     return (
-      <AddLocationModal 
-        isInitialSetup={true}
-        onClose={() => setIsLocationSetupActive(false)}
-      />
+      <>
+        <RegisterSpotPage isStandaloneFlow={true} />
+        <Toast />
+      </>
     );
   }
 
-  // STEP 3: OVERVIEW DASHBOARD & SUBSEQUENT PAGES
-  // After owner successfully saves & activates location, redirect to Overview Dashboard
+  // Step 3: Home / Location Details / Transaction History
+  const pageTitle =
+    activePage === 'home'
+      ? 'Home'
+      : activePage === 'locations'
+      ? 'Location Details'
+      : 'Transaction History';
+
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col font-['Plus_Jakarta_Sans',sans-serif] text-gray-900">
-      
-      {/* Clean Top Navigation Bar */}
-      <Navbar
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        onOpenAddLocation={() => setIsAddLocationModalOpen(true)}
-      />
+    <div className="min-h-screen bg-paper dark:bg-midnight flex flex-col md:flex-row text-midnight dark:text-white">
+      <Sidebar activePage={activePage} onNavigate={setActivePage} />
 
-      {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        {activeTab === 'overview' && (
-          <OverviewPage
-            setActiveTab={setActiveTab}
-            onSelectSpotForOverride={(spot) => setSelectedSpotForOverride(spot)}
-          />
-        )}
-
-        {activeTab === 'bays' && (
-          <ParkingBaysPage
-            onSelectSpotForOverride={(spot) => setSelectedSpotForOverride(spot)}
-          />
-        )}
-
-        {activeTab === 'health-payments' && (
-          <HealthPaymentsPage />
-        )}
-
-        {activeTab === 'settings' && (
-          <SettingsPage />
-        )}
-      </main>
-
-      {/* Manual Status Change Pop-up */}
-      {selectedSpotForOverride && (
-        <ManualStatusChangeModal
-          spot={selectedSpotForOverride}
-          onClose={() => setSelectedSpotForOverride(null)}
+      <div className="flex-1 flex flex-col min-w-0">
+        <TopBar
+          pageTitle={pageTitle}
+          onJumpToReview={() => {
+            setActivePage('home');
+            setTimeout(() => {
+              document.getElementById('needs-review-card')?.scrollIntoView({ behavior: 'smooth' });
+            }, 50);
+          }}
         />
-      )}
 
-      {/* Subsequent Add Parking Location Pop-up (when clicking Add Location inside dashboard) */}
-      {isAddLocationModalOpen && (
-        <AddLocationModal
-          isInitialSetup={false}
-          onClose={() => setIsAddLocationModalOpen(false)}
-        />
-      )}
+        <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          {activePage === 'home' && <HomePage />}
+          {activePage === 'locations' && <LocationDetailsPage />}
+          {activePage === 'history' && <TransactionHistoryPage />}
+        </main>
+      </div>
 
-      {/* Clean Floating Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center space-x-2.5 px-4 py-3 rounded-xl bg-white border border-gray-200 shadow-xl text-xs text-gray-800 animate-in fade-in slide-in-from-bottom-3 duration-200">
-          <CheckCircle2 className="h-4 w-4 text-green-600 shrink-0" />
-          <span className="font-semibold">{toastMessage}</span>
-        </div>
-      )}
-
+      <Toast />
     </div>
   );
 }
 
 export default function App() {
   return (
-    <ParkitProvider>
-      <DashboardShell />
-    </ParkitProvider>
+    <OwnerProvider>
+      <OwnerPortalShell />
+    </OwnerProvider>
   );
 }
