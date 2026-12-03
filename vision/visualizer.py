@@ -25,6 +25,7 @@ try:
     from camera import Camera
     from parking_slots import DEFAULT_SLOTS_PATH, load_parking_slots
     from backend_client import BackendClient
+    from aruco_calibrator import ArucoPerspectiveCorrector
     from occupancy_detector import (
         DEFAULT_OCCUPANCY_CONFIG_PATH,
         TemporalSlotFilter,
@@ -40,6 +41,7 @@ except ImportError:
     from vision.camera import Camera
     from vision.parking_slots import DEFAULT_SLOTS_PATH, load_parking_slots
     from vision.backend_client import BackendClient
+    from vision.aruco_calibrator import ArucoPerspectiveCorrector
     from vision.occupancy_detector import (
         DEFAULT_OCCUPANCY_CONFIG_PATH,
         TemporalSlotFilter,
@@ -423,6 +425,7 @@ def run_live_visualizer(
     config_file: Optional[Union[str, Path]] = None,
     backend_client: Optional[Any] = None,
     enable_backend: bool = True,
+    aruco_corrector: Optional[Any] = None,
 ) -> None:
     """
     Main entry point for Step 6 Live Occupancy Visualizer.
@@ -456,6 +459,10 @@ def run_live_visualizer(
         client = BackendClient(config_path=config_file)
         client.start()
         owns_client = True
+
+    # Initialize ArUco perspective corrector (Camera -> ArUco -> Warp -> Occupancy)
+    corrector = aruco_corrector if aruco_corrector is not None else ArucoPerspectiveCorrector()
+    aruco_was_ready = corrector.has_homography
 
     # Initialize camera (reuses working DroidCam connection)
     cam = camera if camera is not None else Camera()
@@ -497,6 +504,18 @@ def run_live_visualizer(
                 banner_timer = time.time() + 2.0
                 time.sleep(0.05)
                 continue
+
+            # Apply ArUco perspective correction before occupancy detection
+            frame, aruco_info = corrector.process_frame(frame)
+            if aruco_info.get("enabled"):
+                if aruco_info.get("homography_ready") and not aruco_was_ready:
+                    aruco_was_ready = True
+                    status_banner = "ArUco perspective locked!"
+                    banner_timer = time.time() + 2.5
+                elif not aruco_info.get("homography_ready") and not status_banner:
+                    found_cnt = len(aruco_info.get("detected_ids", []))
+                    status_banner = f"ArUco: waiting for 4 markers ({found_cnt}/4)"
+                    banner_timer = time.time() + 1.0
 
             # Calculate FPS
             now = time.perf_counter()

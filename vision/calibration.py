@@ -25,8 +25,10 @@ import numpy as np
 # Import camera helpers
 try:
     from camera import Camera, load_config
+    from aruco_calibrator import ArucoPerspectiveCorrector
 except ImportError:
     from vision.camera import Camera, load_config
+    from vision.aruco_calibrator import ArucoPerspectiveCorrector
 
 # Configure module logger
 logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(message)s")
@@ -456,6 +458,7 @@ def run_calibration_gui(
         return False
 
     session = CalibrationSession(mode=mode, slots=existing_slots, slot_to_edit=slot_to_edit)
+    corrector = ArucoPerspectiveCorrector()
     window_name = f"PARKIT - Calibration ({mode})"
     cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
 
@@ -486,6 +489,7 @@ def run_calibration_gui(
                 time.sleep(0.05)
                 continue
 
+            frame, _ = corrector.process_frame(frame)
             session.last_frame_shape = frame.shape
 
             # Prepare overlay

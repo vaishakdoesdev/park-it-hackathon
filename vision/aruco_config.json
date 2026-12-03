@@ -1,0 +1,9 @@
+{
+  "enabled": true,
+  "dictionary": "DICT_4X4_50",
+  "marker_ids": [0, 1, 2, 3],
+  "output_width": 1280,
+  "output_height": 720,
+  "dest_margin_px": 40,
+  "recompute_threshold_px": 2.5
+}
