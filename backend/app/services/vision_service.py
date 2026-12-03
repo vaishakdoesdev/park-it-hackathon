@@ -404,6 +404,8 @@ class VisionService:
             raw_st = res.get("state", "UNCERTAIN")
             raw_score = float(res.get("change_score", 0.0))
             st, score = self._temporal_filter.update(sid, raw_st, raw_score)
+            if st == "UNCERTAIN":
+                st = "EMPTY"
 
             # Heuristic confidence calculation
             empty_th = float(self.occupancy_config.get("empty_threshold", 0.12))

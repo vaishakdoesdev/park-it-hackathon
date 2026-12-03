@@ -575,6 +575,8 @@ def run_live_visualizer(
                     stable_state, smoothed_score = temporal_filter.update(
                         sid, raw_res["state"], raw_res["change_score"]
                     )
+                    if stable_state == "UNCERTAIN":
+                        stable_state = "EMPTY"
 
                     current_results[sid] = {
                         "state": stable_state,
